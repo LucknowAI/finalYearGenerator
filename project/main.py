@@ -7,15 +7,23 @@ import uvicorn
 from typing import Optional, List
 from pathlib import Path
 import os
+from dotenv import load_dotenv
 # from ui import demo
 # import gradio as gr
+
+# Load environment variables
+load_dotenv()
 
 # Load prompt template
 script_dir = os.path.dirname(os.path.abspath(__file__))
 prompt_path = os.path.join(script_dir, "prompt", "base_prompt_v1.txt")
 prompt = open(prompt_path).read()
 
-# Disable API docs in production (set to False to hide /docs and /redoc)
+# Configuration from environment variables
+ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000")
+# Convert comma-separated string to list
+ALLOWED_ORIGINS_LIST = [origin.strip() for origin in ALLOWED_ORIGINS.split(",")]
+
 SHOW_API_DOCS = os.getenv("SHOW_API_DOCS", "false").lower() == "true"
 
 app = FastAPI(
@@ -26,7 +34,7 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # tighten later
+    allow_origins=ALLOWED_ORIGINS_LIST,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
