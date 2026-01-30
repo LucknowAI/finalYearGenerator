@@ -18,6 +18,7 @@ import RadioGroup from "../components/form/RadioGroup";
 import TextAreaField from "../components/form/TextAreaField";
 import ChecklistGroup from "../components/form/CheckListGroup";
 import AnimatedBackground from "../components/common/AnimatedBackground";
+import { API_ENDPOINTS } from "../services/api";
 import Cookies from "js-cookie";
 import { useNavigate } from "react-router-dom";
 import { ToastContainer, toast } from 'react-toastify';
@@ -212,7 +213,7 @@ const HomeEnhanced = () => {
     toast.info("Submitting your form...", { autoClose: 2000 });
     
     try {
-      const response = await fetch("http://localhost:5000/process-form", {
+      const response = await fetch(API_ENDPOINTS.PROCESS_FORM, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),

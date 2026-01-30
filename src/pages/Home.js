@@ -13,6 +13,7 @@ import Cookies from "js-cookie";
 import { useNavigate } from "react-router-dom";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import { API_ENDPOINTS } from "../services/api";
 import "./Home.css";
 
 const Home = () => {
@@ -138,7 +139,7 @@ const Home = () => {
 		toast.info("Submitting your form...", { autoClose: 2000 });
 		
 		try {
-			const response = await fetch("http://localhost:5000/process-form", {
+			const response = await fetch(API_ENDPOINTS.PROCESS_FORM, {
 				method: "POST",
 				headers: {
 					"Content-Type": "application/json",
