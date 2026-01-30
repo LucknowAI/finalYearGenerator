@@ -1,8 +1,8 @@
 # -------- Build Stage --------
 FROM node:25-alpine AS build
 
-# Accept build argument for backend URL
-ARG REACT_APP_BACKEND_URL
+# Accept build argument with default value
+ARG REACT_APP_BACKEND_URL=https://finalyeargenerator-506068601490.asia-south1.run.app
 ENV REACT_APP_BACKEND_URL=$REACT_APP_BACKEND_URL
 
 WORKDIR /app
