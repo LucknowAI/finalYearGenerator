@@ -1,5 +1,9 @@
 // API Configuration
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+// Use runtime config for Cloud Run compatibility
+const API_BASE_URL = window.RUNTIME_CONFIG?.BACKEND_URL || 'http://localhost:5000';
+
+// Log backend URL for debugging
+console.log('🔗 Backend URL:', API_BASE_URL);
 
 // API Endpoints
 export const API_ENDPOINTS = {

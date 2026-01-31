@@ -1,10 +1,6 @@
 # -------- Build Stage --------
 FROM node:25-alpine AS build
 
-# Accept build argument with default value
-ARG REACT_APP_BACKEND_URL=https://finalyeargenerator-506068601490.asia-south1.run.app
-ENV REACT_APP_BACKEND_URL=$REACT_APP_BACKEND_URL
-
 WORKDIR /app
 
 COPY package*.json ./
@@ -17,11 +13,16 @@ RUN npm run build
 # -------- Serve Stage --------
 FROM nginx:alpine
 
+# Copy build
 COPY --from=build /app/build /usr/share/nginx/html
 
-# React Router support
+# Copy nginx config
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-EXPOSE 8080
+# Copy env template
+COPY public/env.js /usr/share/nginx/html/env.js
 
-CMD ["nginx", "-g", "daemon off;"]
+# Replace env at container start
+CMD sh -c "sed -i 's|__BACKEND_URL__|'\"$BACKEND_URL\"'|g' /usr/share/nginx/html/env.js && nginx -g 'daemon off;'"
+
+EXPOSE 8080
