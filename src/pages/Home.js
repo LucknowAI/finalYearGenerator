@@ -139,12 +139,51 @@ const Home = () => {
 		toast.info("Submitting your form...", { autoClose: 2000 });
 		
 		try {
+			// Transform frontend field names to backend field names
+			const backendData = {
+				// LLM Configuration
+				api_key: formData.key || "",
+				model_name: "gemini/gemini-2.0-flash",
+				
+				// Student Profile
+				full_name: formData.name || "",
+				university: formData.university || "",
+				gpa: formData.gpa || "",
+				relevant_coursework: formData.specializedCourses || "",
+				programming_skills: [
+					formData.python ? `Python: ${formData.python}` : "",
+					formData.java ? `Java: ${formData.java}` : "",
+					formData.webdev ? `Web Development: ${formData.webdev}` : "",
+					formData.ml ? `Machine Learning: ${formData.ml}` : ""
+				].filter(skill => skill !== ""),
+				
+				// Technical Background
+				significant_project: formData.challengingProject || "",
+				technical_areas: [
+					formData.aiMlTechniques,
+					formData.bigDataTech,
+					formData.testing,
+					formData.methodologies
+				].filter(area => area),
+				
+				// Project Preferences
+				ai_ml_domains: Array.isArray(formData.aiMlInterest) ? formData.aiMlInterest : [],
+				project_type: formData.projectFocus || null,
+				implementation_preference: formData.hardwareSoftware || null,
+				hardware_requirements: formData.hardwareSoftware === "hardware" ? "Required" : formData.hardwareSoftware === "software" ? "Not Required" : null,
+				
+				// Domain Interest
+				target_industry: formData.projectIndustry || "",
+				data_types: formData.dataType || "",
+				problem_description: formData.problemSolving || ""
+			};
+			
 			const response = await fetch(API_ENDPOINTS.PROCESS_FORM, {
 				method: "POST",
 				headers: {
 					"Content-Type": "application/json",
 				},
-				body: JSON.stringify(formData),
+				body: JSON.stringify(backendData),
 			});
 			Cookies.set("formData", JSON.stringify(formData));
 			if (!response.ok) {
