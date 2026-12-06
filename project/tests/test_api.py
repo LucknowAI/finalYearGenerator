@@ -85,3 +85,52 @@ def test_llm_error_is_returned_as_message(monkeypatch):
     body = client.post("/process-form", json={"api_key": "k"}).json()
     assert body["success"] is False
     assert "quota exceeded" in body["error"]
+
+
+# ---------------------------------------------------------------- /project-plan
+import json as _json
+
+PLAN_JSON = _json.dumps({
+    "summary": "s",
+    "skill_gap": [{"skill": "PyTorch", "status": "new", "why": "w",
+                   "learning_tasks": [{"task": "t", "resource_type": "video", "search_query": "q"}]}],
+    "architecture": {"overview": "o", "components": [], "data_flow": []},
+    "roadmap": [{"weeks": "1-14", "title": "Build", "tasks": ["do it"]}],
+})
+
+
+def make_model(responses):
+    class SeqModel(FakeModel):
+        def generate_content(self, prompt):
+            FakeModel.calls.append({"model": self.model_name, "key": self.api_key, "prompt": prompt})
+            return type("R", (), {"text": responses[len(FakeModel.calls) - 1]})()
+    return SeqModel
+
+
+def test_project_plan_success(monkeypatch):
+    monkeypatch.setattr(agent, "UnifiedLLMModel", make_model(["```json\n" + PLAN_JSON + "\n```"]))
+    body = client.post("/project-plan", json={
+        "api_key": "k", "idea_title": "Crop Doctor", "idea_markdown": "## Option 1: Crop Doctor",
+    }).json()
+    assert body["success"] is True
+    assert body["plan"]["skill_gap"][0]["skill"] == "PyTorch"
+    assert "Crop Doctor" in FakeModel.calls[0]["prompt"]
+
+
+def test_project_plan_retries_once_on_bad_json(monkeypatch):
+    monkeypatch.setattr(agent, "UnifiedLLMModel", make_model(["sorry, no json", PLAN_JSON]))
+    body = client.post("/project-plan", json={"api_key": "k", "idea_markdown": "x"}).json()
+    assert body["success"] is True
+    assert len(FakeModel.calls) == 2
+
+
+def test_project_plan_gives_up_after_two_bad_answers(monkeypatch):
+    monkeypatch.setattr(agent, "UnifiedLLMModel", make_model(["nope", "still nope"]))
+    body = client.post("/project-plan", json={"api_key": "k", "idea_markdown": "x"}).json()
+    assert body["success"] is False
+    assert "usable plan" in body["error"]
+
+
+def test_project_plan_requires_key_and_idea():
+    assert client.post("/project-plan", json={"api_key": " ", "idea_markdown": "x"}).json()["success"] is False
+    assert client.post("/project-plan", json={"api_key": "k"}).status_code == 422

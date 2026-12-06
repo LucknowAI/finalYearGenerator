@@ -9,6 +9,7 @@ from pathlib import Path
 import os
 from dotenv import load_dotenv
 from prompt_builder import build_prompt, load_template
+from plan_builder import PlanParseError, build_plan_prompt, load_plan_template, parse_plan
 # from ui import demo
 # import gradio as gr
 
@@ -17,6 +18,7 @@ load_dotenv()
 
 # Load prompt template (v1 is kept in prompt/ for reference)
 prompt_template = load_template()
+plan_template = load_plan_template()
 
 # Model used when the client does not ask for a specific one.
 # Change it in .env when a model is retired, instead of editing code.
@@ -80,6 +82,12 @@ class FormData(BaseModel):
     additional_profile: Dict[str, str] = {}
 
 
+class PlanRequest(FormData):
+    """The student's profile plus the one idea they chose to build."""
+    idea_title: str = Field("", max_length=200)
+    idea_markdown: str = Field(..., min_length=1, max_length=20000)
+
+
 port = int(os.getenv("PORT", "5000"))
 
 # Health check endpoint
@@ -120,7 +128,42 @@ def process_form(data: FormData):
     except Exception as e:
         print("Error:", str(e))
         return {"success": False, "error": str(e)}
-    
+
+
+@app.post("/project-plan")
+def project_plan(data: PlanRequest):
+    """Skill gap + learning tasks, architecture and a 14-week roadmap for
+    the idea the student chose. Returns structured JSON for the tracker."""
+    model_name = (data.model_name or "").strip() or DEFAULT_MODEL
+    print(f"Plan request: model={model_name} language={data.language}")
+    if not data.api_key or not data.api_key.strip():
+        return {"success": False, "error": "API key is required"}
+    try:
+        from scripts.gemini_agent import UnifiedLLMModel
+
+        user_model = UnifiedLLMModel(model_name=model_name, api_key=data.api_key.strip())
+        prompt = build_plan_prompt(data, plan_template)
+
+        # LLMs occasionally return broken JSON - retry once with a reminder.
+        last_error = None
+        for attempt in range(2):
+            text = user_model.generate_content(
+                prompt if attempt == 0
+                else prompt + "\n\nYour previous answer was not valid JSON. Return ONLY the JSON object."
+            ).text
+            try:
+                return {"success": True, "plan": parse_plan(text), "model": model_name}
+            except PlanParseError as exc:
+                last_error = exc
+                print(f"Plan parse failed (attempt {attempt + 1}): {exc}")
+        return {
+            "success": False,
+            "error": f"The AI did not return a usable plan ({last_error}). Please try again.",
+        }
+    except Exception as e:
+        print("Error:", str(e))
+        return {"success": False, "error": str(e)}
+
 
 # Mount static files (React build) if they exist
 static_dir = Path(__file__).parent / "static"
