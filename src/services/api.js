@@ -13,6 +13,7 @@ console.log('🔗 Backend URL:', API_BASE_URL);
 // API Endpoints
 export const API_ENDPOINTS = {
   PROCESS_FORM: `${API_BASE_URL}/process-form`,
+  PROJECT_PLAN: `${API_BASE_URL}/project-plan`,
   HEALTH: `${API_BASE_URL}/health`,
 };
 

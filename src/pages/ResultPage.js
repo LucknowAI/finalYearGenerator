@@ -2,9 +2,12 @@ import React, { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   LuArrowLeft, LuCheck, LuCircleAlert, LuCopy, LuDownload, LuFileText,
-  LuPrinter, LuRefreshCw, LuSparkles,
+  LuPrinter, LuRefreshCw, LuRocket, LuSparkles,
 } from "react-icons/lu";
 import { renderMarkdown } from "../services/markdown";
+import { splitIdeas, withoutFirstHeading } from "../services/ideas";
+import { listProjects } from "../services/projects";
+import StartProjectButton from "../components/project/StartProjectButton";
 import { addHistoryEntry, getHistoryEntry } from "../services/storage";
 import { generateProjects } from "../services/generate";
 import { describeSettings } from "../services/buildPayload";
@@ -31,6 +34,67 @@ const slugify = (text) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 60) || "project-ideas";
+
+const Markdown = ({ source, className = "" }) => (
+  <div className={`markdown-body ${className}`} dangerouslySetInnerHTML={{ __html: renderMarkdown(source) }} />
+);
+
+/** Each idea as its own card with a "Start this project" button. */
+const IdeaList = ({ markdown, resultId }) => {
+  const { intro, ideas, outro } = splitIdeas(markdown);
+  const started = listProjects();
+  const existingFor = (idea) => {
+    const match = started.find((p) => p.sourceResultId === resultId && p.title === idea.title);
+    return match ? match.id : null;
+  };
+  const multiple = ideas.length > 1;
+
+  return (
+    <div className="space-y-6">
+      <div className="no-print flex items-start gap-3 rounded-2xl border border-accent/30 bg-accent/5 p-4 text-sm">
+        <LuRocket aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+        <p>
+          <span className="font-semibold text-foreground">Next step: </span>
+          <span className="text-muted-foreground">
+            {multiple ? "pick the idea you like most and" : ""} press <strong className="text-foreground">Start this project</strong>.
+            We'll show which skills you need to learn first, then the full architecture and a 14-week checklist.
+          </span>
+        </p>
+      </div>
+
+      {intro && intro.replace(/^#\s+.*$/m, "").trim() && (
+        <Markdown source={intro.replace(/^#\s+.*$/m, "").trim()} className="rounded-3xl border border-border bg-card p-6 shadow-card" />
+      )}
+
+      {ideas.map((idea) => (
+        <section
+          key={`${idea.number}-${idea.title}`}
+          aria-labelledby={`idea-${idea.number}`}
+          className="overflow-hidden rounded-3xl border border-border bg-card shadow-card"
+        >
+          <div className="flex flex-col gap-4 border-b border-border bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex min-w-0 items-center gap-3">
+              {multiple && (
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-base font-bold text-primary-foreground">
+                  {idea.number}
+                </span>
+              )}
+              <h2 id={`idea-${idea.number}`} className="text-balance text-xl font-bold text-heading">
+                {idea.title}
+              </h2>
+            </div>
+            <div className="no-print shrink-0">
+              <StartProjectButton idea={idea} resultId={resultId} existingProjectId={existingFor(idea)} />
+            </div>
+          </div>
+          <Markdown source={multiple ? withoutFirstHeading(idea.markdown) : idea.markdown} className="p-6 sm:p-8" />
+        </section>
+      ))}
+
+      {outro && <Markdown source={outro} className="rounded-3xl border border-border bg-card p-6 shadow-card sm:p-8" />}
+    </div>
+  );
+};
 
 const PageShell = ({ children, busy }) => (
   <div className="mx-auto max-w-4xl px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
@@ -165,7 +229,7 @@ const ResultPage = () => {
 
       <div className="no-print sticky top-[61px] z-20 -mx-4 mb-6 border-b border-border/60 bg-background/90 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:px-3">
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={primaryBtn} onClick={handleDownload}>
+          <button type="button" className={secondaryBtn} onClick={handleDownload}>
             <LuDownload aria-hidden="true" className="h-4 w-4" />
             Download as Markdown
           </button>
@@ -198,10 +262,7 @@ const ResultPage = () => {
         </p>
       )}
 
-      <article
-        className="markdown-body rounded-3xl border border-border bg-card p-6 shadow-card sm:p-10"
-        dangerouslySetInnerHTML={{ __html: renderMarkdown(markdown) }}
-      />
+      <IdeaList markdown={markdown} resultId={entry ? entry.id : null} />
 
       <div className="no-print mt-8 text-center">
         <Link to="/" className={secondaryBtn}>

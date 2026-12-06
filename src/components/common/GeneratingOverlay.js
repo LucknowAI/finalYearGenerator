@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { LuCheck, LuLoaderCircle } from "react-icons/lu";
 
-const STAGES = [
+const DEFAULT_STAGES = [
   "Reading your profile",
   "Matching skills with project ideas",
   "Checking fit with your career goals",
@@ -11,7 +11,7 @@ const STAGES = [
 ];
 
 /** Full-screen progress dialog shown while the AI is generating ideas. */
-const GeneratingOverlay = ({ open }) => {
+const GeneratingOverlay = ({ open, title = "Generating your project ideas", stages = DEFAULT_STAGES }) => {
   const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
@@ -22,7 +22,7 @@ const GeneratingOverlay = ({ open }) => {
   }, [open]);
 
   if (!open) return null;
-  const stage = Math.min(Math.floor(seconds / 6), STAGES.length - 1);
+  const stage = Math.min(Math.floor(seconds / 6), stages.length - 1);
 
   return (
     <div
@@ -35,12 +35,12 @@ const GeneratingOverlay = ({ open }) => {
         <div className="mb-5 flex items-center gap-3">
           <LuLoaderCircle aria-hidden="true" className="h-7 w-7 animate-spin text-primary dark:text-heading" />
           <h2 id="generating-title" className="text-lg font-bold text-heading">
-            Generating your project ideas
+            {title}
           </h2>
         </div>
 
         <ol className="space-y-2.5" aria-live="polite">
-          {STAGES.map((label, i) => {
+          {stages.map((label, i) => {
             const done = i < stage;
             const active = i === stage;
             return (

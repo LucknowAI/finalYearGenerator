@@ -1,6 +1,6 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-import { LuGraduationCap, LuHistory, LuMoon, LuSun, LuClipboardList } from "react-icons/lu";
+import { LuGraduationCap, LuHistory, LuMoon, LuSun, LuClipboardList, LuFolderKanban } from "react-icons/lu";
 import useTheme from "../../hooks/useTheme";
 
 const navClass = ({ isActive }) =>
@@ -32,6 +32,10 @@ const AppHeader = () => {
           <NavLink to="/" end className={navClass}>
             <LuClipboardList aria-hidden="true" className="h-4 w-4" />
             <span className="hidden sm:inline">Form</span>
+          </NavLink>
+          <NavLink to="/projects" className={navClass}>
+            <LuFolderKanban aria-hidden="true" className="h-4 w-4" />
+            <span className="hidden sm:inline">Projects</span>
           </NavLink>
           <NavLink to="/history" className={navClass}>
             <LuHistory aria-hidden="true" className="h-4 w-4" />

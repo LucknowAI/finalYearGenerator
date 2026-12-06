@@ -2,6 +2,8 @@ import { Routes, Route } from "react-router-dom";
 import HomeEnhanced from "./pages/HomeEnhanced";
 import ResultPage from "./pages/ResultPage";
 import HistoryPage from "./pages/HistoryPage";
+import ProjectPage from "./pages/ProjectPage";
+import ProjectsPage from "./pages/ProjectsPage";
 import AppHeader from "./components/layout/AppHeader";
 import { ThemeModeProvider } from "./hooks/useTheme";
 
@@ -21,6 +23,8 @@ const App = () => {
 						<Route path="/" element={<HomeEnhanced />} />
 						<Route path="/result" element={<ResultPage />} />
 						<Route path="/history" element={<HistoryPage />} />
+						<Route path="/projects" element={<ProjectsPage />} />
+						<Route path="/project/:id" element={<ProjectPage />} />
 					</Routes>
 				</main>
 			</div>

@@ -34,6 +34,36 @@ export const generateProjects = async (payload) => {
   }
 };
 
+/**
+ * Ask the backend for a learn-and-build plan for one chosen idea.
+ * Resolves to { ok: true, plan, model } or { ok: false, error }.
+ */
+export const requestProjectPlan = async (payload) => {
+  try {
+    const response = await fetch(API_ENDPOINTS.PROJECT_PLAN, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: `The server returned an error (HTTP ${response.status}). Please try again.`,
+      };
+    }
+    const body = await response.json();
+    if (body && body.success && body.plan && Array.isArray(body.plan.skill_gap)) {
+      return { ok: true, plan: body.plan, model: body.model };
+    }
+    return { ok: false, error: friendlyError(body && body.error) };
+  } catch (err) {
+    return {
+      ok: false,
+      error: "Could not reach the server. Check that the backend is running and try again.",
+    };
+  }
+};
+
 /** Turn raw provider errors into something a student can act on. */
 export const friendlyError = (raw) => {
   const message = raw ? String(raw) : "";
