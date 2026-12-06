@@ -6,7 +6,7 @@ import os
 # - OpenAI: "gpt-4", "gpt-3.5-turbo", "gpt-4-turbo"
 # - Claude: "claude-3-opus-20240229", "claude-3-sonnet-20240229"
 # - Azure: "azure/<deployment_name>"
-model_name = "gemini/gemini-2.0-flash"
+model_name = "gemini/gemini-3.8-flash"
 
 gen_ai_model = UnifiedLLMModel(model_name)
 

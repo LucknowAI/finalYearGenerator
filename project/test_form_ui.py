@@ -17,8 +17,8 @@ fake = Faker()
 API_URL = "http://localhost:8000/process-form"
 
 # Default API Key and Model (for testing - user should provide their own)
-DEFAULT_API_KEY = os.getenv("GOOGLE_API_KEY", "AIzaSyB_hsDorSXw8UBmP5heq1QV5pMt18e8k7E")  # Get from env or empty
-DEFAULT_MODEL = "gemini/gemini-2.0-flash"
+DEFAULT_API_KEY = os.getenv("GOOGLE_API_KEY", "")  # Read from env only - never hard-code keys
+DEFAULT_MODEL = "gemini/gemini-3.8-flash"
 
 # Test Data Options
 UNIVERSITIES = [

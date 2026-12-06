@@ -4,20 +4,23 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
-from typing import Optional, List
+from typing import Optional, List, Dict, Literal
 from pathlib import Path
 import os
 from dotenv import load_dotenv
+from prompt_builder import build_prompt, load_template
 # from ui import demo
 # import gradio as gr
 
 # Load environment variables
 load_dotenv()
 
-# Load prompt template
-script_dir = os.path.dirname(os.path.abspath(__file__))
-prompt_path = os.path.join(script_dir, "prompt", "base_prompt_v1.txt")
-prompt = open(prompt_path).read()
+# Load prompt template (v1 is kept in prompt/ for reference)
+prompt_template = load_template()
+
+# Model used when the client does not ask for a specific one.
+# Change it in .env when a model is retired, instead of editing code.
+DEFAULT_MODEL = os.getenv("DEFAULT_MODEL", "gemini/gemini-3.8-flash")
 
 # Configuration from environment variables
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000")
@@ -40,15 +43,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from typing import List
-
-
 # Define request model
 class FormData(BaseModel):
     # LLM Configuration (Required)
     api_key: str  # User's API key for LLM provider
-    model_name: str = "gemini/gemini-2.0-flash"  # Model to use
-    
+    model_name: Optional[str] = None  # Empty -> DEFAULT_MODEL
+
+    # Output settings
+    num_ideas: Literal[1, 3] = 1
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    language: Literal["english", "hindi", "hinglish"] = "english"
+
     # Student Profile
     full_name: str = ""
     university: str = ""
@@ -71,8 +76,11 @@ class FormData(BaseModel):
     data_types: str = ""
     problem_description: str = ""
 
+    # Every other form answer, as {"Question label": "answer"}
+    additional_profile: Dict[str, str] = {}
 
-port = 5000
+
+port = int(os.getenv("PORT", "5000"))
 
 # Health check endpoint
 @app.get("/health")
@@ -80,47 +88,35 @@ async def health_check():
     return {"status": "healthy", "service": "Final Year Project Generator"}
 
 # API Routes
+# Plain `def` (not async): FastAPI runs it in a worker thread, so a slow
+# LLM call does not block every other request.
 @app.post("/process-form")
-async def process_form(data: FormData):
-    print("Received data:", data.dict(exclude={'api_key'}))  # Don't log API key
+def process_form(data: FormData):
+    model_name = (data.model_name or "").strip() or DEFAULT_MODEL
+    # Log settings only - never the API key or the student's personal answers
+    print(
+        f"Request: model={model_name} ideas={data.num_ideas} "
+        f"difficulty={data.difficulty} language={data.language} "
+        f"extra_fields={len(data.additional_profile)}"
+    )
     try:
         # Import here to avoid circular imports
         from scripts.gemini_agent import UnifiedLLMModel
-        
+
         # Validate API key is provided
         if not data.api_key or data.api_key.strip() == "":
             return {"success": False, "error": "API key is required"}
-        
+
         # Create LLM model instance with user's API key
-        print(f"Initializing {data.model_name} with provided API key...")
         user_model = UnifiedLLMModel(
-            model_name=data.model_name,
-            api_key=data.api_key
+            model_name=model_name,
+            api_key=data.api_key.strip()
         )
-        
-        # Generate content using user's model
-        print("Generating content...")
-        output = user_model.generate_content(
-            prompt.format(
-                **{
-                    "full_name": data.full_name,
-                    "university": data.university,
-                    "gpa": data.gpa,
-                    "relevant_coursework": data.relevant_coursework,
-                    "programming_skills": data.programming_skills,
-                    "significant_project": data.significant_project,
-                    "technical_areas": data.technical_areas,
-                    "ai_ml_domains": data.ai_ml_domains,
-                    "project_type": data.project_type,
-                    "implementation_preference": data.implementation_preference,
-                    "hardware_requirements": data.hardware_requirements,
-                    "target_industry": data.target_industry,
-                    "data_types": data.data_types,
-                    "problem_description": data.problem_description,
-                }
-            )
-        )
-        return {"success": True, "data": output.text}
+
+        output = user_model.generate_content(build_prompt(data, prompt_template))
+        if not output.text:
+            return {"success": False, "error": "The model returned an empty response. Please try again."}
+        return {"success": True, "data": output.text, "model": model_name}
     except Exception as e:
         print("Error:", str(e))
         return {"success": False, "error": str(e)}
@@ -129,7 +125,7 @@ async def process_form(data: FormData):
 # Mount static files (React build) if they exist
 static_dir = Path(__file__).parent / "static"
 if static_dir.exists():
-    print(f"✓ Serving React frontend from: {static_dir}")
+    print(f"[OK] Serving React frontend from: {static_dir}")
     
     # Serve static files (JS, CSS, images, etc.)
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
@@ -152,7 +148,7 @@ if static_dir.exists():
             return FileResponse(index_path)
         return {"error": "Frontend not found"}
 else:
-    print("⚠️  Static directory not found. Running in API-only mode.")
+    print("[INFO] Static directory not found. Running in API-only mode.")
     print(f"   Expected location: {static_dir}")
     
     @app.get("/")
