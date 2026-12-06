@@ -1,4 +1,13 @@
 import React from "react";
+import { LuChevronDown } from "react-icons/lu";
+import {
+	describedBy,
+	FieldMessages,
+	inputClass,
+	labelClass,
+	RequiredMark,
+	useFieldError,
+} from "./Field";
 
 const SelectField = ({
 	label,
@@ -8,27 +17,39 @@ const SelectField = ({
 	value,
 	onChange,
 	required,
+	helpText,
 }) => {
+	const error = useFieldError(name);
 	return (
-		<div className="mb-4 flex flex-col items-start">
-			<label htmlFor={id} className="block text-gray-800 text-sm font-bold mb-2">
+		<div className="mb-5">
+			<label htmlFor={id} className={labelClass}>
 				{label}
-				{required && <span className="text-red-500">*</span>}
+				{required && <RequiredMark />}
 			</label>
-			<select
-				id={id}
-				name={name}
-				required={required}
-				onChange={onChange}
-				value={value}
-				className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-900 leading-tight focus:outline-none focus:shadow-outline">
-				<option value="">Select</option>
-				{options.map((option) => (
-					<option key={option.value} value={option.value}>
-						{option.label}
-					</option>
-				))}
-			</select>
+			<div className="relative">
+				<select
+					id={id}
+					name={name}
+					required={required}
+					onChange={onChange}
+					value={value ?? ""}
+					aria-invalid={error ? true : undefined}
+					aria-describedby={describedBy(id, helpText, error)}
+					className={`${inputClass(error)} h-12 cursor-pointer appearance-none pr-10`}
+				>
+					<option value="">Select an option</option>
+					{options.map((option) => (
+						<option key={option.value} value={option.value}>
+							{option.label}
+						</option>
+					))}
+				</select>
+				<LuChevronDown
+					aria-hidden="true"
+					className="pointer-events-none absolute right-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
+				/>
+			</div>
+			<FieldMessages id={id} helpText={helpText} error={error} />
 		</div>
 	);
 };

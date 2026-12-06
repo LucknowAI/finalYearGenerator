@@ -1,16 +1,30 @@
 import { Routes, Route } from "react-router-dom";
 import HomeEnhanced from "./pages/HomeEnhanced";
 import ResultPage from "./pages/ResultPage";
-import "./App.css";
+import HistoryPage from "./pages/HistoryPage";
+import AppHeader from "./components/layout/AppHeader";
+import { ThemeModeProvider } from "./hooks/useTheme";
 
 const App = () => {
 	return (
-		<div className="App">
-			<Routes>
-				<Route path="/" element={<HomeEnhanced />} />
-				<Route path="/result" element={<ResultPage />} />
-			</Routes>
-		</div>
+		<ThemeModeProvider>
+			<div className="min-h-dvh bg-background text-foreground">
+				<a
+					href="#main"
+					className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
+				>
+					Skip to main content
+				</a>
+				<AppHeader />
+				<main id="main" tabIndex={-1} className="outline-none">
+					<Routes>
+						<Route path="/" element={<HomeEnhanced />} />
+						<Route path="/result" element={<ResultPage />} />
+						<Route path="/history" element={<HistoryPage />} />
+					</Routes>
+				</main>
+			</div>
+		</ThemeModeProvider>
 	);
 };
 

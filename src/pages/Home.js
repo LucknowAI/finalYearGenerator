@@ -143,7 +143,7 @@ const Home = () => {
 			const backendData = {
 				// LLM Configuration
 				api_key: formData.key || "",
-				model_name: "gemini/gemini-2.0-flash",
+				model_name: "gemini/gemini-3.8-flash",
 				
 				// Student Profile
 				full_name: formData.name || "",
