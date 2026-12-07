@@ -10,6 +10,7 @@ import os
 from dotenv import load_dotenv
 from prompt_builder import build_prompt, load_template
 from plan_builder import PlanParseError, build_plan_prompt, load_plan_template, parse_plan
+from chat_builder import build_chat_messages
 # from ui import demo
 # import gradio as gr
 
@@ -55,6 +56,8 @@ class FormData(BaseModel):
     num_ideas: Literal[1, 3] = 1
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     language: Literal["english", "hindi", "hinglish"] = "english"
+    # Weeks the student has to build the project
+    duration_weeks: int = Field(14, ge=2, le=52)
 
     # Student Profile
     full_name: str = ""
@@ -86,6 +89,25 @@ class PlanRequest(FormData):
     """The student's profile plus the one idea they chose to build."""
     idea_title: str = Field("", max_length=200)
     idea_markdown: str = Field(..., min_length=1, max_length=20000)
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., max_length=6000)
+
+
+class ChatRequest(BaseModel):
+    """A doubt about the project (or one task), with the recent conversation."""
+    api_key: str
+    model_name: Optional[str] = None
+    language: Literal["english", "hindi", "hinglish"] = "english"
+    duration_weeks: int = Field(14, ge=2, le=52)
+    project_title: str = Field("", max_length=200)
+    project_summary: str = Field("", max_length=2000)
+    tech_stack: str = Field("", max_length=1000)
+    task: str = Field("", max_length=600)
+    task_context: str = Field("", max_length=3000)
+    messages: List[ChatMessage] = Field(..., min_length=1, max_length=40)
 
 
 port = int(os.getenv("PORT", "5000"))
@@ -132,7 +154,8 @@ def process_form(data: FormData):
 
 @app.post("/project-plan")
 def project_plan(data: PlanRequest):
-    """Skill gap + learning tasks, architecture and a 14-week roadmap for
+    """Skill gap + learning tasks, architecture and a week-by-week roadmap
+    (sized to duration_weeks) for
     the idea the student chose. Returns structured JSON for the tracker."""
     model_name = (data.model_name or "").strip() or DEFAULT_MODEL
     print(f"Plan request: model={model_name} language={data.language}")
@@ -160,6 +183,30 @@ def project_plan(data: PlanRequest):
             "success": False,
             "error": f"The AI did not return a usable plan ({last_error}). Please try again.",
         }
+    except Exception as e:
+        print("Error:", str(e))
+        return {"success": False, "error": str(e)}
+
+
+@app.post("/project-chat")
+def project_chat(data: ChatRequest):
+    """Mentor chatbot: answers the student's doubts about a project task."""
+    model_name = (data.model_name or "").strip() or DEFAULT_MODEL
+    print(f"Chat request: model={model_name} turns={len(data.messages)} task={'yes' if data.task else 'no'}")
+    if not data.api_key or not data.api_key.strip():
+        return {"success": False, "error": "API key is required"}
+    try:
+        messages = build_chat_messages(data)
+    except ValueError as exc:
+        return {"success": False, "error": str(exc)}
+    try:
+        from scripts.gemini_agent import UnifiedLLMModel
+
+        user_model = UnifiedLLMModel(model_name=model_name, api_key=data.api_key.strip())
+        reply = (user_model.generate_content(messages).text or "").strip()
+        if not reply:
+            return {"success": False, "error": "The model returned an empty response. Please try again."}
+        return {"success": True, "reply": reply, "model": model_name}
     except Exception as e:
         print("Error:", str(e))
         return {"success": False, "error": str(e)}

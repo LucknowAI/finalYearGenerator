@@ -80,3 +80,33 @@ def test_build_plan_prompt_fills_tokens():
     prompt = pb.build_plan_prompt(data, pb.load_plan_template())
     assert "<<" not in prompt
     assert "Crop Doctor" in prompt and "BBDU" in prompt and "Hinglish" in prompt
+
+
+def test_roadmap_tasks_keep_their_brief():
+    plan = pb.normalize_plan({
+        "skill_gap": GOOD_PLAN["skill_gap"],
+        "roadmap": [{"weeks": "1-4", "title": "Build", "tasks": [
+            {"task": "Build the upload API", "how": ["Create a FastAPI app", "Add POST /upload", ""],
+             "changes": ["Use Flask if you know it better"], "done_when": "Uploading returns 200"},
+            "Plain string task",
+            {"how": ["no task text -> dropped"]},
+        ]}],
+    })
+    tasks = plan["roadmap"][0]["tasks"]
+    assert tasks[0] == {
+        "text": "Build the upload API",
+        "how": ["Create a FastAPI app", "Add POST /upload"],
+        "changes": ["Use Flask if you know it better"],
+        "done_when": "Uploading returns 200",
+    }
+    assert tasks[1] == {"text": "Plain string task", "how": [], "changes": [], "done_when": ""}
+    assert len(tasks) == 2
+
+
+@pytest.mark.parametrize("weeks, phases", [(4, "2-3"), (8, "3-5"), (14, "5-7"), (24, "6-8")])
+def test_plan_prompt_uses_the_chosen_duration(weeks, phases):
+    data = SimpleNamespace(additional_profile={}, idea_title="X", idea_markdown="X",
+                           language="english", duration_weeks=weeks)
+    prompt = pb.build_plan_prompt(data, pb.load_plan_template())
+    assert "<<" not in prompt
+    assert f"weeks 1 to {weeks}" in prompt and f"in {phases} phases" in prompt

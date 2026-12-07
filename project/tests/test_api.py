@@ -134,3 +134,38 @@ def test_project_plan_gives_up_after_two_bad_answers(monkeypatch):
 def test_project_plan_requires_key_and_idea():
     assert client.post("/project-plan", json={"api_key": " ", "idea_markdown": "x"}).json()["success"] is False
     assert client.post("/project-plan", json={"api_key": "k"}).status_code == 422
+
+
+# ---------------------------------------------------------------- duration + chat
+def test_duration_reaches_the_prompts(monkeypatch):
+    monkeypatch.setattr(agent, "UnifiedLLMModel", make_model([PLAN_JSON]))
+    client.post("/project-plan", json={"api_key": "k", "idea_markdown": "x", "duration_weeks": 6})
+    assert "weeks 1 to 6" in FakeModel.calls[0]["prompt"]
+    assert client.post("/process-form", json={"api_key": "k", "duration_weeks": 1}).status_code == 422
+
+
+def test_project_chat_sends_context_and_history(monkeypatch):
+    monkeypatch.setattr(agent, "UnifiedLLMModel", make_model(["Use `pip install fastapi`."]))
+    body = client.post("/project-chat", json={
+        "api_key": "k", "language": "hinglish", "duration_weeks": 10,
+        "project_title": "Crop Doctor", "task": "Build the upload API",
+        "task_context": "How: Create a FastAPI app",
+        "messages": [
+            {"role": "assistant", "content": "Hi! Ask me anything."},
+            {"role": "user", "content": "FastAPI kaise install karu?"},
+        ],
+    }).json()
+    assert body == {"success": True, "reply": "Use `pip install fastapi`.", "model": main.DEFAULT_MODEL}
+    messages = FakeModel.calls[0]["prompt"]
+    assert messages[0]["role"] == "system"
+    system = messages[0]["content"]
+    assert "Crop Doctor" in system and "Build the upload API" in system and "10 weeks" in system and "Hinglish" in system
+    # the greeting before the first question is dropped (Gemini wants user first)
+    assert [m["role"] for m in messages[1:]] == ["user"]
+
+
+def test_project_chat_validates_input():
+    assert client.post("/project-chat", json={"api_key": " ", "messages": [{"role": "user", "content": "hi"}]}).json()["success"] is False
+    assert client.post("/project-chat", json={"api_key": "k", "messages": []}).status_code == 422
+    body = client.post("/project-chat", json={"api_key": "k", "messages": [{"role": "assistant", "content": "hi"}]}).json()
+    assert body["success"] is False

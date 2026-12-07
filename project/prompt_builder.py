@@ -36,9 +36,48 @@ DIFFICULTY_TEXT = {
             "student's existing skills and well-documented libraries.",
     "medium": "MEDIUM - builds on existing skills and adds one or two new, "
               "clearly learnable technologies.",
-    "hard": "HARD - ambitious and research-flavoured, still achievable in 14 "
+    "hard": "HARD - ambitious and research-flavoured, still achievable in <<WEEKS>> "
             "weeks, that pushes clearly beyond the student's current skills.",
 }
+
+DEFAULT_WEEKS = 14
+MIN_WEEKS, MAX_WEEKS = 2, 52
+PHASE_NAMES = ("Foundation", "Core Development", "AI/ML Integration", "Testing & Documentation")
+
+
+def duration_weeks(data: Any) -> int:
+    """The time the student has to build the project, clamped to a sane range."""
+    try:
+        weeks = int(getattr(data, "duration_weeks", DEFAULT_WEEKS) or DEFAULT_WEEKS)
+    except (TypeError, ValueError):
+        weeks = DEFAULT_WEEKS
+    return max(MIN_WEEKS, min(MAX_WEEKS, weeks))
+
+
+def week_ranges(weeks: int, parts: int = 4):
+    """Split weeks 1..N into `parts` consecutive ranges, e.g. 14 -> 1-4, 5-7, 8-10, 11-14."""
+    parts = max(1, min(parts, weeks))
+    bounds = [round(weeks * i / parts) for i in range(parts + 1)]
+    return [(bounds[i] + 1, bounds[i + 1]) for i in range(parts)]
+
+
+def week_label(start: int, end: int) -> str:
+    return str(start) if start == end else f"{start}-{end}"
+
+
+def single_roadmap(weeks: int) -> str:
+    ranges = week_ranges(weeks, len(PHASE_NAMES))
+    names = {
+        1: ("Build, Test & Document",),
+        2: ("Foundation & Core Development", "Testing & Documentation"),
+        3: ("Foundation", "Core Development", "Testing & Documentation"),
+    }.get(len(ranges), PHASE_NAMES)
+    return "\n".join(f"### Week {week_label(a, b)}: {name}" for (a, b), name in zip(ranges, names))
+
+
+def multi_roadmap(weeks: int) -> str:
+    return "weeks " + ", ".join(week_label(a, b) for a, b in week_ranges(weeks))
+
 
 LANGUAGE_TEXT = {
     "english": "English",
@@ -63,10 +102,7 @@ SINGLE_IDEA_FORMAT = """Recommend exactly ONE project, in this Markdown format:
 ### AI/ML Components
 (models/algorithms, training requirements, data pipeline)
 ## 5. Implementation Roadmap
-### Week 1-3: Foundation
-### Week 4-7: Core Development
-### Week 8-11: AI/ML Integration
-### Week 12-14: Testing & Documentation
+<<SINGLE_ROADMAP>>
 ## 6. Technical Challenges & Solutions
 (three challenges, each with a description and a mitigation)
 ## 7. Learning Outcomes
@@ -89,8 +125,8 @@ Then, for each option N from 1 to 3:
 (2-4 sentences)
 ### Tech Stack
 (languages, frameworks, AI/ML models/algorithms, real public datasets where possible)
-### 14-Week Roadmap
-(4 short bullets: weeks 1-3, 4-7, 8-11, 12-14)
+### <<WEEKS>>-Week Roadmap
+(short bullets: <<MULTI_ROADMAP>>)
 ### Main Challenges
 (2 bullets, each with a mitigation)
 
@@ -157,6 +193,11 @@ def build_prompt(data: Any, template: str) -> str:
         "<<DIFFICULTY>>": DIFFICULTY_TEXT.get(difficulty, DIFFICULTY_TEXT["medium"]),
         "<<LANGUAGE>>": LANGUAGE_TEXT.get(language, LANGUAGE_TEXT["english"]),
     }
+    weeks = duration_weeks(data)
+    # Week tokens go last: they also appear inside the format and difficulty texts.
+    replacements["<<SINGLE_ROADMAP>>"] = single_roadmap(weeks)
+    replacements["<<MULTI_ROADMAP>>"] = multi_roadmap(weeks)
+    replacements["<<WEEKS>>"] = str(weeks)
     prompt = template
     for token, value in replacements.items():
         prompt = prompt.replace(token, value)

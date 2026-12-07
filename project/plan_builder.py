@@ -6,7 +6,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional
 
-from prompt_builder import LANGUAGE_TEXT, build_profile
+from prompt_builder import LANGUAGE_TEXT, build_profile, duration_weeks
 
 PLAN_TEMPLATE_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "prompt", "plan_prompt_v1.txt"
@@ -35,11 +35,33 @@ def build_plan_prompt(data: Any, template: str) -> str:
     if title and title not in idea:
         idea = f"Title: {title}\n\n{idea}"
     language = LANGUAGE_TEXT.get(getattr(data, "language", "english"), LANGUAGE_TEXT["english"])
+    weeks = duration_weeks(data)
     return (
         template.replace("<<PROFILE>>", build_profile(data))
         .replace("<<IDEA>>", idea or "(no details given)")
         .replace("<<LANGUAGE>>", language)
+        .replace("<<PHASES>>", phase_range(weeks))
+        .replace("<<LEARNING_RULE>>", learning_rule(weeks))
+        .replace("<<WEEKS>>", str(weeks))
     )
+
+
+def phase_range(weeks: int) -> str:
+    """How many roadmap phases suit the time available."""
+    if weeks <= 4:
+        return "2-3"
+    if weeks <= 8:
+        return "3-5"
+    if weeks <= 16:
+        return "5-7"
+    return "6-8"
+
+
+def learning_rule(weeks: int) -> str:
+    if weeks <= 8:
+        return ("time is short, so give at most 2 learning tasks per skill, each doable in a few hours, "
+                "and only for skills the project cannot be built without.")
+    return "the learning tasks together should take no more than the first 2-3 weeks."
 
 
 # ---------------------------------------------------------------- parsing
@@ -124,10 +146,28 @@ def _component(raw: Any) -> Optional[Dict[str, Any]]:
     }
 
 
+def _roadmap_task(raw: Any) -> Optional[Dict[str, Any]]:
+    """A roadmap task with its brief. Plain strings (older answers) are accepted too."""
+    if isinstance(raw, str):
+        raw = {"task": raw}
+    if not isinstance(raw, dict):
+        return None
+    text = _text(raw.get("task") or raw.get("text"), 240)
+    if not text:
+        return None
+    return {
+        "text": text,
+        "how": _text_list(raw.get("how"), 5, 240),
+        "changes": _text_list(raw.get("changes"), 3, 240),
+        "done_when": _text(raw.get("done_when"), 240),
+    }
+
+
 def _phase(raw: Any) -> Optional[Dict[str, Any]]:
     if not isinstance(raw, dict):
         return None
-    tasks = _text_list(raw.get("tasks"), 8, 240)
+    raw_tasks = raw.get("tasks") if isinstance(raw.get("tasks"), list) else []
+    tasks = [t for t in (_roadmap_task(x) for x in raw_tasks[:8]) if t]
     title = _text(raw.get("title"), 100)
     if not tasks or not title:
         return None

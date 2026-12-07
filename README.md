@@ -3,7 +3,8 @@
 A web app that suggests **personalised final-year project ideas** for computer science students.
 The student fills in a short multi-step form (skills, interests, career goals, preferences) and an
 AI model (Google Gemini by default, via [LiteLLM](https://github.com/BerriAI/litellm)) returns
-project recommendations with a tech stack, a 14-week roadmap, challenges and datasets.
+project recommendations with a tech stack, a week-by-week roadmap sized to the time they have,
+challenges and datasets.
 
 No dataset or model training is involved: the app builds a detailed prompt from the student's
 answers and sends it to a pre-trained LLM using the **student's own API key**.
@@ -13,7 +14,12 @@ answers and sends it to a pre-trained LLM using the **student's own API key**.
 - 7-step assessment form with validation and auto-saved drafts (the API key is never saved)
 - Personalised prompt built from **all** of the student's answers
 - Choose **1 detailed plan or 3 options**, **difficulty** (easy / medium / hard) and **language** (English / Hindi / Hinglish)
+- **Project duration** (4 to 36 weeks): ideas and roadmaps are sized to the time the student has
 - Optional custom model name (any LiteLLM model)
+- **Start a project**: skill-gap learning tasks, architecture and a week-by-week tracker
+- Every roadmap task has a **"How to do it" brief**: steps, possible changes and when it is done
+- **AI mentor chatbot** for doubts about the whole project or one task (chats are saved in the browser)
+- Mark each task as **pushed to GitHub** and save the project's repository link
 - Result page: **Download as Markdown**, **Copy**, **Print / Save as PDF**, **Regenerate**
 - **History** of previous results (stored in your browser only)
 - Light / dark mode on the result and history pages
@@ -37,8 +43,10 @@ src/
   services/generate.js      # calls the backend
   services/storage.js       # draft / history in localStorage
 project/
-  main.py                   # FastAPI app, POST /process-form
+  main.py                   # FastAPI app: /process-form, /project-plan, /project-chat
   prompt_builder.py         # builds the prompt from the request
+  plan_builder.py           # project plan prompt + JSON clean-up
+  chat_builder.py           # mentor chatbot messages
   scripts/gemini_agent.py   # LiteLLM wrapper
   tests/                    # pytest tests
 ```
