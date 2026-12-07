@@ -103,10 +103,26 @@ export const LANGUAGE_OPTIONS = [
   { value: "hinglish", label: "Hinglish" },
 ];
 
+// How long the student has to build the project. The ideas and the
+// week-by-week plan are sized to it.
+export const DURATION_OPTIONS = [
+  { value: "4", label: "1 month (4 weeks)" },
+  { value: "6", label: "6 weeks" },
+  { value: "8", label: "2 months (8 weeks)" },
+  { value: "12", label: "3 months (12 weeks)" },
+  { value: "14", label: "1 semester (14 weeks)" },
+  { value: "16", label: "4 months (16 weeks)" },
+  { value: "24", label: "6 months (24 weeks)" },
+  { value: "36", label: "2 semesters (36 weeks)" },
+];
+
+export const DEFAULT_DURATION_WEEKS = 14;
+
 export const DEFAULT_RESULT_SETTINGS = {
   resultIdeas: "3",
   resultDifficulty: "medium",
   resultLanguage: "english",
+  projectDuration: String(DEFAULT_DURATION_WEEKS),
 };
 
 // Which options belong to which coded field.

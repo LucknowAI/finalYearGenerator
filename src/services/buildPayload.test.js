@@ -78,3 +78,14 @@ test("describeSettings", () => {
     "3 options · easy · english"
   );
 });
+
+test("duration is sent in weeks and kept in a sane range", () => {
+  expect(buildPayload({}).duration_weeks).toBe(14);
+  expect(buildPayload({ projectDuration: "8" }).duration_weeks).toBe(8);
+  expect(buildPayload({ projectDuration: "1" }).duration_weeks).toBe(2);
+  expect(buildPayload({ projectDuration: "500" }).duration_weeks).toBe(52);
+  expect(buildPayload({ projectDuration: "abc" }).duration_weeks).toBe(14);
+  expect(describeSettings({ num_ideas: 1, difficulty: "hard", language: "hindi", duration_weeks: 8 })).toBe(
+    "1 detailed plan · hard · hindi · 8 weeks"
+  );
+});

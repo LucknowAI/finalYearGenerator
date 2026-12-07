@@ -57,7 +57,7 @@ const IdeaList = ({ markdown, resultId }) => {
           <span className="font-semibold text-foreground">Next step: </span>
           <span className="text-muted-foreground">
             {multiple ? "pick the idea you like most and" : ""} press <strong className="text-foreground">Start this project</strong>.
-            We'll show which skills you need to learn first, then the full architecture and a 14-week checklist.
+            We'll show which skills you need to learn first, then the full architecture and a week-by-week checklist sized to your time.
           </span>
         </p>
       </div>

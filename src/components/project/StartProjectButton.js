@@ -13,7 +13,8 @@ const PLAN_STAGES = [
   "Finding your skill gaps",
   "Creating learning tasks",
   "Designing the architecture",
-  "Planning the 14-week roadmap",
+  "Planning your week-by-week roadmap",
+  "Writing a how-to brief for every task",
 ];
 
 const btn =
@@ -74,6 +75,8 @@ const StartProjectButton = ({ idea, resultId, existingProjectId }) => {
         sourceResultId: resultId,
         plan: result.plan,
         model: result.model,
+        durationWeeks: base.duration_weeks,
+        language: base.language,
       });
       navigate(`/project/${project.id}`);
     } else {

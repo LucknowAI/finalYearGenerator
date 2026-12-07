@@ -2,6 +2,8 @@
 // Saved in this browser only. The API key is never saved.
 
 const PROJECTS_KEY = "fyg.projects";
+const DEFAULT_WEEKS = 14;
+export const MAX_CHAT_MESSAGES = 30; // per thread, oldest are dropped
 export const MAX_PROJECTS = 10;
 
 const read = () => {
@@ -40,7 +42,7 @@ export const withTaskIds = (plan) => ({
 export const listProjects = () => read();
 export const getProject = (id) => read().find((p) => p.id === id) || null;
 
-export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model }) => {
+export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model, durationWeeks, language }) => {
   const project = {
     id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     createdAt: new Date().toISOString(),
@@ -48,10 +50,15 @@ export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model
     ideaMarkdown: ideaMarkdown || "",
     sourceResultId: sourceResultId || null,
     model: model || "",
+    durationWeeks: durationWeeks || DEFAULT_WEEKS,
+    language: language || "english",
     plan: withTaskIds(plan),
     done: {},            // { taskId: true }
     stage: "learn",      // "learn" -> "build"
     skippedLearning: false,
+    chats: {},           // { threadId: [{ role, content }] } - mentor chatbot
+    pushed: {},          // { taskId: true } - the student pushed this task to GitHub
+    repoUrl: "",         // the student's GitHub repository, optional
   };
   const list = [project, ...read()].slice(0, MAX_PROJECTS);
   let saved = write(list);
@@ -80,6 +87,46 @@ export const toggleTask = (id, taskId) => {
   else done[taskId] = true;
   return updateProject(id, { done });
 };
+
+/** Weeks the project was planned for (older projects were always 14). */
+export const projectWeeks = (project) => (project && project.durationWeeks) || DEFAULT_WEEKS;
+
+export const getChat = (project, threadId) => ((project && project.chats) || {})[threadId] || [];
+
+/** Save one chat thread (the general project chat or one task's chat). */
+export const saveChat = (id, threadId, messages) => {
+  const project = getProject(id);
+  if (!project) return null;
+  const chats = { ...(project.chats || {}), [threadId]: messages.slice(-MAX_CHAT_MESSAGES) };
+  return updateProject(id, { chats });
+};
+
+// ---- GitHub ----
+const GITHUB_REPO = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}\/?$/;
+
+/** Accepts "https://github.com/owner/repo" (also without https:// or with .git). */
+export const normalizeRepoUrl = (value) => {
+  let url = String(value || "").trim().replace(/\.git$/, "");
+  if (!url) return "";
+  if (/^(www\.)?github\.com\//i.test(url)) url = `https://${url.replace(/^www\./i, "")}`;
+  url = url.replace(/^http:\/\//i, "https://").replace(/^https:\/\/www\.github\.com\//i, "https://github.com/");
+  return GITHUB_REPO.test(url) ? url.replace(/\/$/, "") : null; // null = not a repo link
+};
+
+export const togglePushed = (id, taskId) => {
+  const project = getProject(id);
+  if (!project) return null;
+  const pushed = { ...(project.pushed || {}) };
+  if (pushed[taskId]) delete pushed[taskId];
+  else pushed[taskId] = true;
+  return updateProject(id, { pushed });
+};
+
+export const pushedProgress = (project) => progress(roadmapTaskIds(project), project.pushed || {});
+
+/** Tasks marked done that are not on GitHub yet. */
+export const unpushedDoneCount = (project) =>
+  roadmapTaskIds(project).filter((t) => project.done[t] && !(project.pushed || {})[t]).length;
 
 export const deleteProject = (id) => write(read().filter((p) => p.id !== id));
 

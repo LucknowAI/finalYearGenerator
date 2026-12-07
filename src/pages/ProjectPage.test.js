@@ -88,3 +88,113 @@ test("unknown project id", () => {
   expect(screen.getByText(/project not found/i)).toBeInTheDocument();
   expect(within(document.body).getByRole("link", { name: /see my projects/i })).toBeInTheDocument();
 });
+
+// ---------------------------------------------------------------- duration, briefs, chatbot
+import { waitFor } from "@testing-library/react";
+import { setSessionKey } from "../services/session";
+
+const BRIEF_PLAN = {
+  ...PLAN,
+  roadmap: [{
+    weeks: "1-6", title: "Build it", goal: "",
+    tasks: [{
+      text: "Build the upload API",
+      how: ["Create a FastAPI app", "Add POST /upload"],
+      changes: ["Use Flask if you know it better"],
+      done_when: "Uploading an image returns 200",
+    }],
+    deliverable: "Demo",
+  }],
+};
+
+const openTracker = () => fireEvent.click(screen.getByRole("button", { name: /skip/i }));
+
+test("tracker uses the chosen duration and shows each task's brief", () => {
+  const p = createProject({ title: "Crop Doctor", plan: BRIEF_PLAN, durationWeeks: 6 });
+  renderProject(p.id);
+  expect(screen.getByText(/planned for 6 weeks/i)).toBeInTheDocument();
+  openTracker();
+  expect(screen.getByText(/6-week project tracker/i)).toBeInTheDocument();
+  expect(screen.getByText("How to do it")).toBeInTheDocument();
+  expect(screen.getByText("Add POST /upload")).toBeInTheDocument();
+  expect(screen.getByText("Use Flask if you know it better")).toBeInTheDocument();
+  expect(screen.getByText("Uploading an image returns 200")).toBeInTheDocument();
+});
+
+test("ask the AI mentor about a task", async () => {
+  setSessionKey("test-key");
+  const fetchMock = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ success: true, reply: "First run **pip install fastapi**." }),
+  });
+  global.fetch = fetchMock;
+
+  const p = createProject({ title: "Crop Doctor", plan: BRIEF_PLAN, durationWeeks: 6, language: "hinglish" });
+  renderProject(p.id);
+  openTracker();
+  fireEvent.click(screen.getByRole("button", { name: /ask ai about: build the upload api/i }));
+
+  const dialog = screen.getByRole("dialog", { name: /ai mentor/i });
+  fireEvent.change(within(dialog).getByLabelText(/your question/i), { target: { value: "Kaise start karu?" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+
+  expect(await within(dialog).findByText("pip install fastapi")).toBeInTheDocument();
+  const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+  expect(body).toMatchObject({
+    api_key: "test-key", language: "hinglish", duration_weeks: 6,
+    project_title: "Crop Doctor", task: "Build the upload API",
+    messages: [{ role: "user", content: "Kaise start karu?" }],
+  });
+  expect(body.task_context).toContain("Add POST /upload");
+
+  // The conversation is saved with the project.
+  fireEvent.click(within(dialog).getByRole("button", { name: /close chat/i }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(screen.getByRole("button", { name: /about: build the upload api/i })).toHaveTextContent("1");
+  setSessionKey("");
+});
+
+test("failed chat gives the question back", async () => {
+  setSessionKey("test-key");
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ success: false, error: "quota exceeded" }) });
+  const p = createProject({ title: "Crop Doctor", plan: BRIEF_PLAN });
+  renderProject(p.id);
+  fireEvent.click(screen.getByRole("button", { name: /ask ai mentor/i }));
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: /where should i start/i }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(/usage limit/i);
+  expect(within(dialog).getByLabelText(/your question/i)).toHaveValue("Where should I start this week?");
+  setSessionKey("");
+});
+
+test("chat asks for the key when it is not in memory", () => {
+  const p = createProject({ title: "Crop Doctor", plan: BRIEF_PLAN });
+  renderProject(p.id);
+  fireEvent.click(screen.getByRole("button", { name: /ask ai mentor/i }));
+  expect(screen.getByLabelText(/enter your api key to chat/i)).toBeInTheDocument();
+});
+
+test("mark a task as pushed to GitHub and save the repo link", () => {
+  const p = createProject({ title: "Crop Doctor", plan: BRIEF_PLAN });
+  renderProject(p.id);
+  openTracker();
+
+  fireEvent.click(screen.getByLabelText("Build the upload API"));
+  expect(screen.getByText(/1 finished task is not on github yet/i)).toBeInTheDocument();
+
+  const pushBtn = screen.getByRole("button", { name: /not pushed to github: build the upload api/i });
+  expect(pushBtn).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(pushBtn);
+  expect(screen.getByRole("button", { name: /pushed to github: build the upload api/i })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByText(/not on github yet/i)).not.toBeInTheDocument();
+  expect(screen.getByText("1 / 1 tasks pushed")).toBeInTheDocument();
+
+  const input = screen.getByLabelText(/github repository link/i);
+  fireEvent.change(input, { target: { value: "https://gitlab.com/x/y" } });
+  fireEvent.click(screen.getByRole("button", { name: /save link/i }));
+  expect(screen.getByRole("alert")).toHaveTextContent(/repository link/i);
+
+  fireEvent.change(input, { target: { value: "github.com/avi/crop-doctor" } });
+  fireEvent.click(screen.getByRole("button", { name: /save link/i }));
+  expect(screen.getByRole("link", { name: /avi\/crop-doctor/i })).toHaveAttribute("href", "https://github.com/avi/crop-doctor");
+});

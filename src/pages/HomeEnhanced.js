@@ -19,7 +19,7 @@ import { generateProjects } from "../services/generate";
 import { addHistoryEntry, loadDraft, saveDraft, withoutSecrets } from "../services/storage";
 import { setLastPayload } from "../services/session";
 import {
-  AI_ML_INTEREST_OPTIONS, DEFAULT_RESULT_SETTINGS, DIFFICULTY_OPTIONS,
+  AI_ML_INTEREST_OPTIONS, DEFAULT_RESULT_SETTINGS, DIFFICULTY_OPTIONS, DURATION_OPTIONS,
   GOAL_PREFERENCE_OPTIONS, HARDWARE_SOFTWARE_OPTIONS, LANGUAGE_OPTIONS,
   NUM_IDEAS_OPTIONS, POST_GRAD_ROLE_OPTIONS, PROBLEM_SOLVING_OPTIONS,
   PROJECT_FOCUS_OPTIONS, RESEARCH_INTEREST_OPTIONS, SKILL_LEVEL_OPTIONS,
@@ -371,6 +371,9 @@ const HomeEnhanced = () => {
         return (
           <>
             <SectionTitle icon={LuFolderKanban}>Project preferences</SectionTitle>
+            <SelectField label="How much time do you have to build the project?" id="projectDuration" name="projectDuration"
+              options={DURATION_OPTIONS} value={formData.projectDuration} onChange={handleSelectChange}
+              helpText="Your project ideas and the week-by-week plan will fit this time." />
             <InputField label="Preferred project size and scope" id="projectSize" name="projectSize"
               placeholder="e.g. a working web app with one ML model" value={formData.projectSize}
               onChange={handleInputChange} required />

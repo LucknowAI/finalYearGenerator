@@ -1,8 +1,16 @@
 import {
   ADDITIONAL_PROFILE_FIELDS,
+  DEFAULT_DURATION_WEEKS,
   DEFAULT_RESULT_SETTINGS,
   labelFor,
 } from "../data/formOptions";
+
+/** Weeks to build the project: a whole number from 2 to 52 (14 if unset). */
+export const durationWeeks = (value) => {
+  const weeks = Math.round(Number(value));
+  if (!Number.isFinite(weeks) || weeks <= 0) return DEFAULT_DURATION_WEEKS;
+  return Math.min(52, Math.max(2, weeks));
+};
 
 const text = (value) => (value == null ? "" : String(value).trim());
 
@@ -49,6 +57,7 @@ export const buildPayload = (formData) => {
     num_ideas: numIdeas,
     difficulty: f.resultDifficulty || DEFAULT_RESULT_SETTINGS.resultDifficulty,
     language: f.resultLanguage || DEFAULT_RESULT_SETTINGS.resultLanguage,
+    duration_weeks: durationWeeks(f.projectDuration),
 
     full_name: text(f.name),
     university: text(f.university),
@@ -83,5 +92,6 @@ export const buildPayload = (formData) => {
 export const describeSettings = (payload) => {
   if (!payload) return "";
   const ideas = payload.num_ideas === 1 ? "1 detailed plan" : "3 options";
-  return `${ideas} · ${payload.difficulty} · ${payload.language}`;
+  const weeks = payload.duration_weeks ? ` · ${payload.duration_weeks} weeks` : "";
+  return `${ideas} · ${payload.difficulty} · ${payload.language}${weeks}`;
 };

@@ -1,14 +1,18 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
+import GitHubRepoBox from "../components/project/GitHubRepoBox";
 import { Link, useParams } from "react-router-dom";
 import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
-  LuPackage, LuPartyPopper, LuRocket, LuSkipForward, LuWorkflow,
+  LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper,
+  LuRocket, LuShuffle, LuSkipForward, LuWorkflow,
 } from "react-icons/lu";
+import ChatPanel from "../components/project/ChatPanel";
 import { renderMarkdown } from "../services/markdown";
 import { resourceLink } from "../services/resources";
 import {
-  buildProgress, getProject, isBuildUnlocked, learningProgress, toggleTask, updateProject,
+  buildProgress, getChat, getProject, isBuildUnlocked, learningProgress, projectWeeks, pushedProgress,
+  togglePushed, toggleTask, unpushedDoneCount, updateProject,
 } from "../services/projects";
 import { primaryBtn, secondaryBtn } from "./ResultPage";
 import "./ResultPage.css";
@@ -186,7 +190,7 @@ const LearnStage = ({ project, onToggle, onContinue, onSkip }) => {
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              Finish all learning tasks to unlock the project architecture and 14-week tracker.
+              Finish all learning tasks to unlock the project architecture and {projectWeeks(project)}-week tracker.
             </p>
             <button type="button" onClick={onSkip} className={secondaryBtn}>
               <LuSkipForward aria-hidden="true" className="h-4 w-4" />
@@ -308,21 +312,133 @@ const Architecture = ({ architecture }) => {
   );
 };
 
-const Roadmap = ({ project, onToggle }) => {
+/** A roadmap task: checkbox, "How to do it" brief and a button to ask the AI mentor. */
+const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogglePushed }) => {
+  const how = task.how || [];
+  const changes = task.changes || [];
+  const hasBrief = how.length > 0 || changes.length > 0 || Boolean(task.done_when);
+  return (
+    <li className="rounded-xl border border-border bg-card p-1">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center">
+        <label htmlFor={task.id} className="flex min-h-[44px] flex-1 cursor-pointer items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-muted/60">
+          <input
+            id={task.id}
+            type="checkbox"
+            checked={checked}
+            onChange={onToggle}
+            className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[rgb(var(--c-success))]"
+          />
+          <span className={`text-sm leading-relaxed ${checked ? "text-muted-foreground line-through decoration-muted-foreground/60" : "text-foreground"}`}>
+            {task.text}
+          </span>
+        </label>
+        <button
+          type="button"
+          onClick={onTogglePushed}
+          aria-pressed={pushed}
+          title={pushed ? "Marked as pushed to GitHub - click to undo" : "Mark this task as pushed to your GitHub repo"}
+          className={`mx-2 inline-flex min-h-[40px] items-center gap-1.5 self-start whitespace-nowrap rounded-lg border px-3 text-sm font-semibold transition-colors sm:mx-0 sm:self-center ${
+            pushed
+              ? "border-success/40 bg-success/10 text-success hover:bg-success/15"
+              : "border-dashed border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
+          }`}
+        >
+          <LuGithub aria-hidden="true" className="h-4 w-4" />
+          {pushed ? "Pushed" : "Not pushed"}
+          {pushed && <LuCircleCheck aria-hidden="true" className="h-3.5 w-3.5" />}
+          <span className="sr-only"> to GitHub: {task.text}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onAsk}
+          className="mx-2 mb-1 inline-flex min-h-[40px] items-center gap-1.5 self-start whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-primary hover:bg-primary/10 sm:mb-0 sm:self-center dark:text-heading"
+        >
+          <LuMessageCircleQuestion aria-hidden="true" className="h-4 w-4" />
+          Ask AI
+          {chatCount > 0 && (
+            <span className="rounded-full bg-primary/10 px-1.5 text-xs tabular-nums">{chatCount}</span>
+          )}
+          <span className="sr-only"> about: {task.text}</span>
+        </button>
+      </div>
+      {hasBrief && (
+        <details className="group mx-2 mb-2 rounded-lg bg-muted/50">
+          <summary className="flex min-h-[36px] cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">
+            <span className="transition-transform duration-200 group-open:rotate-90">›</span>
+            How to do it
+          </summary>
+          <div className="space-y-3 px-3 pb-3 pt-1 text-sm">
+            {how.length > 0 && (
+              <div>
+                <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-foreground">
+                  <LuListOrdered aria-hidden="true" className="h-4 w-4 text-primary dark:text-heading" /> Steps
+                </p>
+                <ol className="list-decimal space-y-1 pl-6 text-foreground">
+                  {how.map((step, i) => <li key={i}>{step}</li>)}
+                </ol>
+              </div>
+            )}
+            {changes.length > 0 && (
+              <div>
+                <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-foreground">
+                  <LuShuffle aria-hidden="true" className="h-4 w-4 text-accent" /> Possible changes
+                </p>
+                <ul className="list-disc space-y-1 pl-6 text-foreground">
+                  {changes.map((c, i) => <li key={i}>{c}</li>)}
+                </ul>
+              </div>
+            )}
+            {task.done_when && (
+              <p className="flex items-start gap-1.5 text-foreground">
+                <LuCircleCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                <span><span className="font-semibold">Done when:</span> {task.done_when}</span>
+              </p>
+            )}
+          </div>
+        </details>
+      )}
+    </li>
+  );
+};
+
+const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => {
   const progress = buildProgress(project);
   const complete = progress.percent === 100;
+  const pushedAll = pushedProgress(project);
+  const notPushed = unpushedDoneCount(project);
+  const pushed = project.pushed || {};
 
   return (
     <section aria-labelledby="roadmap-title" className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
       <SectionHeading
         icon={LuListChecks}
-        aside={<span className="text-sm tabular-nums text-muted-foreground">{progress.completed} / {progress.total} tasks · {progress.percent}%</span>}
+        aside={
+          <span className="text-sm tabular-nums text-muted-foreground">
+            {progress.completed} / {progress.total} tasks · {progress.percent}% ·{" "}
+            <span className="inline-flex items-center gap-1">
+              <LuGithub aria-hidden="true" className="h-3.5 w-3.5" />
+              {pushedAll.completed} pushed
+            </span>
+          </span>
+        }
       >
-        <span id="roadmap-title">14-week project tracker</span>
+        <span id="roadmap-title">{projectWeeks(project)}-week project tracker</span>
       </SectionHeading>
-      <div className="mb-6">
+      <div className="mb-4">
         <ProgressBar percent={progress.percent} label="Project progress" tone={complete ? "success" : "primary"} />
       </div>
+
+      <GitHubRepoBox repoUrl={project.repoUrl || ""} pushed={pushedAll} onSave={onRepoChange} />
+
+      {notPushed > 0 && (
+        <p className="mb-6 flex items-start gap-2 rounded-2xl border border-accent/30 bg-accent/10 p-3 text-sm text-foreground">
+          <LuGithub aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+          <span>
+            <span className="font-semibold">{notPushed} finished {notPushed === 1 ? "task is" : "tasks are"} not on GitHub yet.</span>{" "}
+            Commit and push them, then mark them “Pushed”.
+          </span>
+        </p>
+      )}
 
       {complete && (
         <p aria-live="polite" className="mb-6 flex items-center gap-2 rounded-2xl bg-success/10 p-4 font-semibold text-success">
@@ -334,6 +450,7 @@ const Roadmap = ({ project, onToggle }) => {
       <ol className="relative space-y-5 border-l-2 border-border pl-6">
         {project.plan.roadmap.map((phase, p) => {
           const done = phase.tasks.filter((t) => project.done[t.id]).length;
+          const phasePushed = phase.tasks.filter((t) => pushed[t.id]).length;
           const phaseComplete = done === phase.tasks.length;
           return (
             <li key={`${phase.weeks}-${phase.title}`} className="relative">
@@ -352,14 +469,23 @@ const Roadmap = ({ project, onToggle }) => {
                   </span>
                 )}
                 <h3 className="text-base font-bold text-foreground">{phase.title}</h3>
-                <span className="text-xs tabular-nums text-muted-foreground">{done}/{phase.tasks.length}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {done}/{phase.tasks.length} done · {phasePushed}/{phase.tasks.length} pushed
+                </span>
               </div>
               {phase.goal && <p className="mb-3 text-sm text-muted-foreground">{phase.goal}</p>}
               <ul className="space-y-2">
                 {phase.tasks.map((task) => (
-                  <TaskCheck key={task.id} id={task.id} checked={Boolean(project.done[task.id])} onToggle={() => onToggle(task.id)}>
-                    {task.text}
-                  </TaskCheck>
+                  <RoadmapTask
+                    key={task.id}
+                    task={task}
+                    checked={Boolean(project.done[task.id])}
+                    onToggle={() => onToggle(task.id)}
+                    onAsk={() => onAsk({ id: task.id, task, phase })}
+                    chatCount={getChat(project, task.id).filter((m) => m.role === "user").length}
+                    pushed={Boolean(pushed[task.id])}
+                    onTogglePushed={() => onTogglePushed(task.id)}
+                  />
                 ))}
               </ul>
               {phase.deliverable && (
@@ -411,6 +537,8 @@ const StageTab = ({ stage, onSelect, value, number, label, progress, locked }) =
 const ProjectPage = () => {
   const { id } = useParams();
   const [project, setProject] = useState(() => getProject(id));
+  const [chatThread, setChatThread] = useState(null); // null = chat closed
+  const closeChat = useCallback(() => setChatThread(null), []);
 
   if (!project) {
     return (
@@ -453,6 +581,10 @@ const ProjectPage = () => {
         </p>
         <h1 className="text-balance text-3xl font-extrabold tracking-tight text-heading sm:text-4xl">{project.title}</h1>
         {project.plan.summary && <p className="mt-3 max-w-[72ch] text-muted-foreground">{project.plan.summary}</p>}
+        <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+          <LuClock aria-hidden="true" className="h-4 w-4" />
+          Planned for {projectWeeks(project)} weeks
+        </p>
       </div>
 
       <div className="mb-8 flex flex-col gap-3 sm:flex-row" role="group" aria-label="Project stages">
@@ -465,7 +597,13 @@ const ProjectPage = () => {
       ) : (
         <div className="space-y-6">
           <Architecture architecture={project.plan.architecture} />
-          <Roadmap project={project} onToggle={handleToggle} />
+          <Roadmap
+            project={project}
+            onToggle={handleToggle}
+            onAsk={setChatThread}
+            onTogglePushed={(taskId) => setProject(togglePushed(project.id, taskId))}
+            onRepoChange={(repoUrl) => setProject(updateProject(project.id, { repoUrl }))}
+          />
         </div>
       )}
 
@@ -477,6 +615,25 @@ const ProjectPage = () => {
         </summary>
         <div className="markdown-body mt-4" dangerouslySetInnerHTML={{ __html: renderMarkdown(project.ideaMarkdown) }} />
       </details>
+
+      {!chatThread && (
+        <button
+          type="button"
+          onClick={() => setChatThread({ id: "project" })}
+          className="fixed bottom-5 right-5 z-40 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground shadow-lg hover:bg-primary-hover"
+        >
+          <LuBot aria-hidden="true" className="h-5 w-5" />
+          Ask AI mentor
+        </button>
+      )}
+      {chatThread && (
+        <ChatPanel
+          project={project}
+          thread={chatThread}
+          onClose={closeChat}
+          onProjectChange={(updated) => updated && setProject(updated)}
+        />
+      )}
     </div>
   );
 };

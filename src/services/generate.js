@@ -64,6 +64,36 @@ export const requestProjectPlan = async (payload) => {
   }
 };
 
+/**
+ * Ask the project mentor chatbot a question.
+ * Resolves to { ok: true, reply } or { ok: false, error }.
+ */
+export const requestProjectChat = async (payload) => {
+  try {
+    const response = await fetch(API_ENDPOINTS.PROJECT_CHAT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      return {
+        ok: false,
+        error: `The server returned an error (HTTP ${response.status}). Please try again.`,
+      };
+    }
+    const body = await response.json();
+    if (body && body.success && typeof body.reply === "string" && body.reply.trim()) {
+      return { ok: true, reply: body.reply };
+    }
+    return { ok: false, error: friendlyError(body && body.error) };
+  } catch (err) {
+    return {
+      ok: false,
+      error: "Could not reach the server. Check that the backend is running and try again.",
+    };
+  }
+};
+
 /** Turn raw provider errors into something a student can act on. */
 export const friendlyError = (raw) => {
   const message = raw ? String(raw) : "";
