@@ -1,29 +1,44 @@
 import React from "react";
+import {
+	describedBy,
+	FieldMessages,
+	inputClass,
+	labelClass,
+	RequiredMark,
+	useFieldError,
+} from "./Field";
 
 const TextAreaField = ({
 	label,
 	id,
 	name,
-	rows,
+	rows = 3,
 	value,
 	onChange,
 	required,
+	placeholder,
+	helpText,
 }) => {
+	const error = useFieldError(name);
 	return (
-		<div className="mb-4 flex flex-col items-start">
-			<label htmlFor={id} className="block text-gray-800 text-sm font-bold mb-2">
+		<div className="mb-5">
+			<label htmlFor={id} className={labelClass}>
 				{label}
-				{required && <span className="text-red-500">*</span>}
+				{required && <RequiredMark />}
 			</label>
 			<textarea
 				id={id}
 				name={name}
 				rows={rows}
 				required={required}
-				value={value}
+				value={value ?? ""}
 				onChange={onChange}
-				className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+				placeholder={placeholder}
+				aria-invalid={error ? true : undefined}
+				aria-describedby={describedBy(id, helpText, error)}
+				className={`${inputClass(error)} min-h-[96px] resize-y py-3 leading-relaxed`}
 			/>
+			<FieldMessages id={id} helpText={helpText} error={error} />
 		</div>
 	);
 };

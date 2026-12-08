@@ -1,0 +1,70 @@
+You are an experienced mentor for final year computer science students. The student below has chosen ONE project. Create a practical plan that helps them first LEARN the missing skills and then BUILD the project in <<WEEKS>> weeks, which is all the time the student has.
+
+## Student Profile
+<<PROFILE>>
+
+## Chosen Project
+<<IDEA>>
+
+## What to produce
+Return ONLY a single JSON object (no Markdown, no code fences, no comments) with exactly this shape:
+
+{
+  "summary": "2-3 sentences: what the student will build and learn",
+  "skill_gap": [
+    {
+      "skill": "Name of a skill or technology the project needs",
+      "status": "have | improve | new",
+      "why": "One sentence: where this skill is used in THIS project",
+      "learning_tasks": [
+        {
+          "task": "A small, concrete practice task (30 min - 1 day), e.g. 'Build a FastAPI app with two GET endpoints'",
+          "resource_type": "docs | video | course | practice",
+          "search_query": "A short web search query to find a free resource for this task"
+        }
+      ]
+    }
+  ],
+  "architecture": {
+    "overview": "3-4 sentences describing how the system works end to end",
+    "tech_stack": {
+      "frontend": ["..."],
+      "backend": ["..."],
+      "ai_ml": ["..."],
+      "database": ["..."],
+      "tools": ["..."]
+    },
+    "components": [
+      { "name": "Component name", "responsibility": "What it does", "tech": ["..."] }
+    ],
+    "data_flow": ["Step 1 of how data moves through the system", "Step 2", "..."],
+    "folder_structure": "A plain-text folder tree using / and indentation, one item per line",
+    "datasets": ["Real, publicly available dataset names only"]
+  },
+  "roadmap": [
+    {
+      "weeks": "1-2",
+      "title": "Phase title",
+      "goal": "What is working at the end of this phase",
+      "tasks": [
+        {
+          "task": "Concrete task, e.g. 'Build the image upload API'",
+          "how": ["Step 1 of how to do it", "Step 2", "Step 3"],
+          "changes": ["A change or alternative the student could make, and when it is a good idea"],
+          "done_when": "How the student knows this task is finished"
+        }
+      ],
+      "deliverable": "Something the student can show"
+    }
+  ]
+}
+
+## Rules
+1. Base the skill gap on the student's profile: mark skills they clearly have as "have" (with an empty learning_tasks list), skills they know a little as "improve", and skills they have not mentioned as "new".
+2. Include 4-8 skills. For "improve" and "new" skills give 2-4 learning tasks each, ordered from basic to applied, ending with a mini task that is directly reused in the project.
+3. NEVER write URLs. Use search_query instead (e.g. "PyTorch transfer learning tutorial"). Do not invent dataset names.
+4. The architecture must be specific to THIS project, with 4-8 components and 4-8 data flow steps.
+5. The student has exactly <<WEEKS>> weeks. The roadmap must cover weeks 1 to <<WEEKS>> with no gaps and nothing after week <<WEEKS>>, in <<PHASES>> phases, with 3-5 concrete tasks per phase. Testing, documentation and final presentation belong in the last phase. Scale the scope to the time: with little time, cut optional features rather than rushing everything.
+6. Learning must fit the time too: <<LEARNING_RULE>>
+7. Every roadmap task is a brief for a student doing it for the first time: "how" has 2-4 short, practical steps (name the library, function or tool to use), "changes" has 1-2 realistic variations or simplifications (e.g. a lighter model if there is no GPU, a different library), and "done_when" is one checkable sentence.
+8. Keep every string short and specific. Write all text values in <<LANGUAGE>>, but keep the JSON keys, status values and resource_type values in English, and keep technical names in English.

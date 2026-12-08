@@ -1,9 +1,13 @@
+import litellm
 from litellm import completion, acompletion
 import os
 from typing import Optional, Dict, Any, List
 from dotenv import load_dotenv
 load_dotenv()
 
+# Newer models (e.g. gemini-3.x) reject params like temperature/top_p.
+# Drop unsupported params instead of failing the whole request.
+litellm.drop_params = True
 
 class UnifiedLLMModel:
     """
@@ -20,7 +24,7 @@ class UnifiedLLMModel:
     
     def __init__(
         self,
-        model_name: str = "gemini/gemini-2.0-flash",
+        model_name: str = "gemini/gemini-3.8-flash",
         api_key: Optional[str] = os.getenv("GOOGLE_API_KEY"),
         temperature: float = 0.0,
         max_tokens: int = 30720,
@@ -43,18 +47,9 @@ class UnifiedLLMModel:
         self.top_p = top_p
         self.additional_params = kwargs
         
-        # Set API key if provided
-        if api_key:
-            # Determine provider from model name and set appropriate env var
-            if "gemini" in model_name.lower():
-                os.environ["GOOGLE_API_KEY"] = api_key
-            elif "gpt" in model_name.lower() or "openai" in model_name.lower():
-                os.environ["OPENAI_API_KEY"] = api_key
-            elif "claude" in model_name.lower():
-                os.environ["ANTHROPIC_API_KEY"] = api_key
-            elif "azure" in model_name.lower():
-                os.environ["AZURE_API_KEY"] = api_key
-        
+        # The key is passed to LiteLLM on every call instead of being written
+        # to os.environ, so concurrent users never share or leak keys.
+        # If it is None, LiteLLM falls back to the provider's env variable.
         self.api_key = api_key
     
     def _prepare_messages(self, prompts) -> List[Dict[str, str]]:
@@ -92,6 +87,7 @@ class UnifiedLLMModel:
                 temperature=self.temperature,
                 max_tokens=self.max_tokens,
                 top_p=self.top_p,
+                api_key=self.api_key,
                 **self.additional_params
             )
             
@@ -122,6 +118,7 @@ class UnifiedLLMModel:
                 temperature=self.temperature,
                 max_tokens=self.max_tokens,
                 top_p=self.top_p,
+                api_key=self.api_key,
                 stream=True,
                 **self.additional_params
             )
@@ -149,6 +146,7 @@ class UnifiedLLMModel:
                 temperature=self.temperature,
                 max_tokens=self.max_tokens,
                 top_p=self.top_p,
+                api_key=self.api_key,
                 **self.additional_params
             )
             

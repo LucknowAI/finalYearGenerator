@@ -1,89 +1,97 @@
-import React, { useState, useEffect, useRef } from "react";
-import { 
-  Box, 
-  Container, 
-  Paper, 
-  Typography, 
-  Button, 
-  Stepper, 
-  Step, 
-  StepLabel,
-  CircularProgress
-} from '@mui/material';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
-import anime from 'animejs';
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Cookies from "js-cookie";
+import { useNavigate } from "react-router-dom";
+import {
+  LuArrowLeft, LuArrowRight, LuBrainCircuit, LuCircleAlert, LuCircleCheck, LuCode,
+  LuFolderKanban, LuGlobe, LuKey, LuLightbulb, LuLoaderCircle, LuSettings2,
+  LuSlidersHorizontal, LuSparkles, LuTarget, LuUser,
+} from "react-icons/lu";
 import InputField from "../components/form/InputField";
 import SelectField from "../components/form/SelectField";
 import RadioGroup from "../components/form/RadioGroup";
 import TextAreaField from "../components/form/TextAreaField";
 import ChecklistGroup from "../components/form/CheckListGroup";
-import AnimatedBackground from "../components/common/AnimatedBackground";
-import { API_ENDPOINTS } from "../services/api";
-import Cookies from "js-cookie";
-import { useNavigate } from "react-router-dom";
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import FormStepper from "../components/form/FormStepper";
+import { FormErrorsContext } from "../components/form/Field";
+import GeneratingOverlay from "../components/common/GeneratingOverlay";
+import { buildPayload, describeSettings } from "../services/buildPayload";
+import { generateProjects } from "../services/generate";
+import { addHistoryEntry, loadDraft, saveDraft, withoutSecrets } from "../services/storage";
+import { setLastPayload } from "../services/session";
+import {
+  AI_ML_INTEREST_OPTIONS, DEFAULT_RESULT_SETTINGS, DIFFICULTY_OPTIONS, DURATION_OPTIONS,
+  GOAL_PREFERENCE_OPTIONS, HARDWARE_SOFTWARE_OPTIONS, LANGUAGE_OPTIONS,
+  NUM_IDEAS_OPTIONS, POST_GRAD_ROLE_OPTIONS, PROBLEM_SOLVING_OPTIONS,
+  PROJECT_FOCUS_OPTIONS, RESEARCH_INTEREST_OPTIONS, SKILL_LEVEL_OPTIONS,
+  TEAM_OPTIONS, THINKING_STYLE_OPTIONS, WORK_LIFE_OPTIONS, YEAR_OPTIONS,
+  YES_NO_OPTIONS,
+} from "../data/formOptions";
 
-const theme = createTheme({
-  palette: {
-    primary: {
-      main: '#1e3a8a',
-      light: '#3b82f6',
-      dark: '#1e40af',
-    },
-    secondary: {
-      main: '#0ea5e9',
-    },
-    background: {
-      default: '#001f3f',
-      paper: '#ffffff',
-    },
-    text: {
-      primary: '#1f2937',
-      secondary: '#4b5563',
-    },
-  },
-  typography: {
-    fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
-    h4: {
-      fontWeight: 700,
-      color: '#ffffff',
-    },
-    h6: {
-      fontWeight: 600,
-      color: '#1e3a8a',
-    },
-  },
-  components: {
-    MuiPaper: {
-      styleOverrides: {
-        root: {
-          backgroundImage: 'none',
-        },
-      },
-    },
-    MuiButton: {
-      styleOverrides: {
-        root: {
-          textTransform: 'none',
-          fontWeight: 600,
-          borderRadius: 12,
-          padding: '12px 28px',
-        },
-      },
-    },
-  },
-});
-
-const steps = [
-  'Personal Information',
-  'Technical Skills',
-  'AI/ML Questions',
-  'Career Aspirations',
-  'Project Preferences',
-  'Psychological Assessment',
-  'Interdisciplinary Interests',
+const STEPS = [
+  { label: "Personal Info", icon: LuUser },
+  { label: "Technical Skills", icon: LuCode },
+  { label: "AI / ML", icon: LuBrainCircuit },
+  { label: "Career Goals", icon: LuTarget },
+  { label: "Project Preferences", icon: LuFolderKanban },
+  { label: "Work Style", icon: LuLightbulb },
+  { label: "Interests & Settings", icon: LuGlobe },
 ];
+
+const RATING_OPTIONS = ["1", "2", "3", "4", "5"].map((v) => ({ value: v, label: v }));
+
+const CHALLENGING_TASK_OPTIONS = [
+  { value: "Break it into smaller parts", label: "Break it into smaller parts" },
+  { value: "Tackle the most difficult aspect first", label: "Tackle the hardest part first" },
+];
+
+const LEARNING_METHOD_OPTIONS = [
+  { value: "Hands-on experimentation", label: "Hands-on experimentation" },
+  { value: "Study theory first", label: "Study theory first" },
+  { value: "Discussion and collaboration", label: "Discussion and collaboration" },
+];
+
+// Required fields per step, with the short name used in the error summary.
+const REQUIRED_BY_STEP = {
+  1: { key: "API key", name: "Full name", year: "Year of study", university: "University", gpa: "GPA", interestAreas: "Areas of interest", specializedCourses: "Specialised courses" },
+  2: { python: "Python level", java: "Java level", webdev: "Web development level", ml: "Machine learning level", proficiency: "Overall proficiency", challengingProject: "Challenging project" },
+  3: { aiMlInterest: "AI/ML areas", aiMlProjects: "AI/ML projects", mlAlgorithms: "ML algorithms", deepLearning: "Deep learning experience", researchInterest: "Research interest", challenges: "Biggest challenges" },
+  4: { postGradRole: "Post-graduation role", companiesIndustries: "Companies or industries", furtherStudies: "Further studies", careerVision: "5-year vision", aiMlExcitement: "What excites you" },
+  5: { projectSize: "Project size", teamOrIndividual: "Team or individual", startupInterest: "Startup potential", projectFocus: "Project focus", projectIndustry: "Industry", dataType: "Data type" },
+  6: { problemSolving: "Problem-solving approach", challengingTasks: "Challenging tasks", learningMethod: "Learning method", comfortAmbiguity: "Comfort with ambiguity", goalPreference: "Goal preference", setbacks: "Handling setbacks", thinkingStyle: "Thinking style", workLifeBalance: "Work-life balance" },
+  7: { otherFields: "Other fields", globalIssues: "Global issues", hobbies: "Hobbies", interdisciplinaryProjects: "Interdisciplinary interest" },
+};
+
+const isEmpty = (value) =>
+  Array.isArray(value) ? value.length === 0 : value == null || String(value).trim() === "";
+
+// Fields answered by picking an option (radio / select) rather than typing.
+const CHOICE_FIELDS = new Set([
+  "year", "python", "java", "webdev", "ml", "proficiency", "researchInterest",
+  "postGradRole", "furtherStudies", "teamOrIndividual", "startupInterest", "projectFocus",
+  "problemSolving", "challengingTasks", "learningMethod", "comfortAmbiguity",
+  "goalPreference", "thinkingStyle", "workLifeBalance",
+]);
+
+const errorMessageFor = (name) => {
+  if (name === "aiMlInterest") return "Choose at least one area.";
+  if (CHOICE_FIELDS.has(name)) return "Please choose an option.";
+  return "This field is required.";
+};
+
+const prefersReducedMotion = () =>
+  typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const SectionTitle = ({ icon: Icon, children, description }) => (
+  <div className="mb-5 mt-8 first:mt-0">
+    <h2 className="flex items-center gap-2.5 text-lg font-bold text-heading">
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary dark:text-heading">
+        <Icon aria-hidden="true" className="h-5 w-5" />
+      </span>
+      {children}
+    </h2>
+    {description && <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>}
+  </div>
+);
 
 const HomeEnhanced = () => {
   const [currentPage, setCurrentPage] = useState(1);
@@ -101,599 +109,476 @@ const HomeEnhanced = () => {
     goalPreference: "", setbacks: "", thinkingStyle: "", workLifeBalance: "",
     otherFields: "", globalIssues: "", hobbies: "", interdisciplinaryProjects: "",
     inspiringCourses: "", emergingTech: "",
+    modelName: "",
+    ...DEFAULT_RESULT_SETTINGS,
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(false);
+  const [errors, setErrors] = useState({});
   const navigate = useNavigate();
-  const titleRef = useRef(null);
-  const formRef = useRef(null);
+  const summaryRef = useRef(null);
+  const cardRef = useRef(null);
+  const firstRender = useRef(true);
 
   useEffect(() => {
-    const savedData = Cookies.get("formData");
-    if (savedData) {
-      setFormData(JSON.parse(savedData));
+    // Restore the saved draft (never contains the API key).
+    let saved = loadDraft();
+    if (!saved) {
+      // Migrate the old cookie, which also stored the API key in plain text.
+      try {
+        const cookie = Cookies.get("formData");
+        saved = cookie ? withoutSecrets(JSON.parse(cookie)) : null;
+      } catch {
+        saved = null;
+      }
     }
-
-    // Animate title with anime.js
-    if (titleRef.current) {
-      anime({
-        targets: titleRef.current,
-        translateY: [-50, 0],
-        opacity: [0, 1],
-        duration: 1200,
-        easing: 'easeOutExpo',
-      });
+    Cookies.remove("formData");
+    if (saved) {
+      // Merge so fields added later get their defaults.
+      setFormData((prev) => ({ ...prev, ...saved, key: prev.key }));
     }
-
-    // Animate form card
-    if (formRef.current) {
-      anime({
-        targets: formRef.current,
-        scale: [0.9, 1],
-        opacity: [0, 1],
-        duration: 800,
-        delay: 300,
-        easing: 'easeOutQuad',
-      });
-    }
+    setDraftLoaded(true);
   }, []);
 
+  // Auto-save answers so a refresh does not lose them (API key excluded).
   useEffect(() => {
-    // Animate page transitions
-    anime({
-      targets: '.form-content',
-      translateX: [30, 0],
-      opacity: [0, 1],
-      duration: 500,
-      easing: 'easeOutCubic',
-    });
-  }, [currentPage]);
+    if (!draftLoaded) return;
+    saveDraft(formData);
+    if (firstRender.current) {
+      firstRender.current = false;
+    } else {
+      setDraftSaved(true);
+    }
+  }, [formData, draftLoaded]);
+
+  // Errors disappear as soon as the student fills the field.
+  const visibleErrors = useMemo(
+    () => Object.fromEntries(Object.entries(errors).filter(([name]) => isEmpty(formData[name]))),
+    [errors, formData]
+  );
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
+  const handleTextChange = handleInputChange;
+  const handleSelectChange = handleInputChange;
 
-  const handleTextChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleSelectChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  const goToStep = (step) => {
+    setErrors({});
+    setCurrentPage(step);
+    const top = cardRef.current ? cardRef.current.getBoundingClientRect().top + window.scrollY - 80 : 0;
+    window.scrollTo({ top: Math.max(top, 0), behavior: prefersReducedMotion() ? "auto" : "smooth" });
   };
 
   const validateCurrentPage = () => {
-    const requiredFieldsByPage = {
-      1: ['key', 'name', 'year', 'university', 'gpa', 'interestAreas', 'specializedCourses'],
-      2: ['python', 'java', 'webdev', 'ml', 'proficiency', 'challengingProject'],
-      3: ['aiMlInterest', 'aiMlProjects', 'mlAlgorithms', 'deepLearning', 'researchInterest', 'challenges'],
-      4: ['postGradRole', 'companiesIndustries', 'furtherStudies', 'careerVision', 'aiMlExcitement'],
-      5: ['projectSize', 'teamOrIndividual', 'startupInterest', 'projectFocus', 'projectIndustry', 'dataType'],
-      6: ['problemSolving', 'challengingTasks', 'learningMethod', 'comfortAmbiguity', 'goalPreference', 'setbacks', 'thinkingStyle', 'workLifeBalance'],
-      7: ['otherFields', 'globalIssues', 'hobbies', 'interdisciplinaryProjects']
-    };
-
-    const requiredFields = requiredFieldsByPage[currentPage] || [];
-    const missingFields = [];
-
-    requiredFields.forEach(field => {
-      if (!formData[field] || formData[field].toString().trim() === '') {
-        missingFields.push(field);
-      }
+    const required = REQUIRED_BY_STEP[currentPage] || {};
+    const found = {};
+    Object.keys(required).forEach((name) => {
+      if (isEmpty(formData[name])) found[name] = errorMessageFor(name);
     });
+    setErrors(found);
+    const isValid = Object.keys(found).length === 0;
+    if (!isValid) {
+      // Move focus to the error summary so screen readers announce it.
+      setTimeout(() => summaryRef.current && summaryRef.current.focus(), 0);
+    }
+    return isValid;
+  };
 
-    return { isValid: missingFields.length === 0, missingFields };
+  const focusField = (name) => {
+    const el = document.querySelector(`[name="${name}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    el.focus({ preventScroll: true });
   };
 
   const handleNext = () => {
-    const validation = validateCurrentPage();
-    
-    if (!validation.isValid) {
-      toast.error(`Please fill in all required fields before proceeding (${validation.missingFields.length} field(s) missing)`, {
-        position: "top-right",
-        autoClose: 3000,
-      });
-      return;
-    }
-    
-    setCurrentPage((prev) => Math.min(prev + 1, 7));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (validateCurrentPage()) goToStep(Math.min(currentPage + 1, STEPS.length));
   };
 
-  const handlePrevious = () => {
-    setCurrentPage((prev) => Math.max(prev - 1, 1));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const handlePrevious = () => goToStep(Math.max(currentPage - 1, 1));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+    if (isSubmitting) return;
+    if (currentPage < STEPS.length) {
+      // Enter key on an earlier step behaves like "Next".
+      handleNext();
+      return;
+    }
+    if (!validateCurrentPage()) return;
+    if (isEmpty(formData.key)) {
+      goToStep(1);
+      setErrors({ key: "Please enter your API key." });
+      return;
+    }
+
     setIsSubmitting(true);
-    toast.info("Submitting your form...", { autoClose: 2000 });
-    
-    try {
-      // Transform frontend field names to backend field names
-      const backendData = {
-        // LLM Configuration
-        api_key: formData.key || "",
-        model_name: "gemini/gemini-2.0-flash",
-        
-        // Student Profile
-        full_name: formData.name || "",
-        university: formData.university || "",
-        gpa: formData.gpa || "",
-        relevant_coursework: formData.specializedCourses || "",
-        programming_skills: [
-          formData.python ? `Python: ${formData.python}` : "",
-          formData.java ? `Java: ${formData.java}` : "",
-          formData.webdev ? `Web Development: ${formData.webdev}` : "",
-          formData.ml ? `Machine Learning: ${formData.ml}` : ""
-        ].filter(skill => skill !== ""),
-        
-        // Technical Background
-        significant_project: formData.challengingProject || "",
-        technical_areas: [
-          formData.aiMlTechniques,
-          formData.bigDataTech,
-          formData.testing,
-          formData.methodologies
-        ].filter(area => area),
-        
-        // Project Preferences
-        ai_ml_domains: Array.isArray(formData.aiMlInterest) ? formData.aiMlInterest : [],
-        project_type: formData.projectFocus || null,
-        implementation_preference: formData.hardwareSoftware || null,
-        hardware_requirements: formData.hardwareSoftware === "hardware" ? "Required" : formData.hardwareSoftware === "software" ? "Not Required" : null,
-        
-        // Domain Interest
-        target_industry: formData.projectIndustry || "",
-        data_types: formData.dataType || "",
-        problem_description: formData.problemSolving || ""
-      };
-      
-      const response = await fetch(API_ENDPOINTS.PROCESS_FORM, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(backendData),
+    const payload = buildPayload(formData);
+    setLastPayload(payload); // memory only, for "Regenerate"
+
+    const result = await generateProjects(payload);
+    setIsSubmitting(false);
+
+    if (result.ok) {
+      const entry = addHistoryEntry({
+        markdown: result.markdown,
+        settings: describeSettings(payload),
+        model: result.model,
       });
-      
-      Cookies.set("formData", JSON.stringify(formData));
-      
-      if (!response.ok) throw new Error("Network response was not ok");
-      
-      const result = await response.json();
-      toast.success("Form submitted successfully!");
-      
-      setTimeout(() => {
-        navigate("/result", { state: { result } });
-      }, 1000);
-    } catch (error) {
-      console.error("Error:", error);
-      toast.error("An error occurred. Please try again.");
-      setIsSubmitting(false);
-      navigate("/result", { state: { error } });
+      navigate(`/result?id=${entry.id}`);
+    } else {
+      navigate("/result", { state: { error: result.error } });
     }
   };
 
   const renderPageContent = () => {
-    const commonProps = { formData, handleInputChange, handleTextChange, handleSelectChange, setFormData };
-    
     switch (currentPage) {
       case 1:
         return (
-          <Box className="form-content">
-            <Typography variant="h6" gutterBottom sx={{ color: '#1e3a8a', mb: 3 }}>
-              🔑 Gemini API Key
-            </Typography>
-            <InputField label="API Key:" type="text" id="key" name="key" 
-              placeholder="Enter your API key" value={formData.key} 
-              onChange={handleInputChange} required={true} />
-            
-            <Typography variant="h6" gutterBottom sx={{ color: '#1e3a8a', mt: 4, mb: 3 }}>
-              👤 Personal Information
-            </Typography>
-            <InputField label="Full Name:" type="text" id="name" name="name"
-              placeholder="Enter your full name" value={formData.name}
+          <>
+            <SectionTitle icon={LuKey} description="Your key is used only to generate your ideas. It is never saved by this app.">
+              AI access
+            </SectionTitle>
+            <InputField label="API key" type="password" id="key" name="key"
+              placeholder="Paste your API key" value={formData.key}
+              onChange={handleInputChange} required autoComplete="off"
+              helpText="Get a free Gemini key at aistudio.google.com → “Get API key”." />
+            <details className="group mb-5 rounded-xl border border-border bg-muted/50 px-4 py-1">
+              <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 text-sm font-semibold text-foreground">
+                <LuSettings2 aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+                Advanced: choose a different AI model
+                <span className="ml-auto text-muted-foreground transition-transform duration-200 group-open:rotate-90">›</span>
+              </summary>
+              <div className="pb-1 pt-3">
+                <InputField label="AI model (optional)" id="modelName" name="modelName"
+                  placeholder="Leave empty to use the default" value={formData.modelName}
+                  onChange={handleInputChange}
+                  helpText="Any LiteLLM model name, e.g. gemini/<model-name>. Use an API key from the same provider." />
+              </div>
+            </details>
+
+            <SectionTitle icon={LuUser}>About you</SectionTitle>
+            <InputField label="Full name" id="name" name="name" autoComplete="name"
+              placeholder="e.g. Asha Verma" value={formData.name}
               onChange={handleInputChange} required />
-            <SelectField label="Current Year of Study:" id="year" name="year"
-              options={[
-                { value: "1", label: "1st Year" },
-                { value: "2", label: "2nd Year" },
-                { value: "3", label: "3rd Year" },
-                { value: "4", label: "4th Year" },
-              ]}
-              value={formData.year} onChange={handleSelectChange} required />
-            <InputField label="University:" type="text" id="university" name="university"
-              placeholder="Enter your university name" value={formData.university}
+            <div className="grid gap-x-4 sm:grid-cols-2">
+              <SelectField label="Current year of study" id="year" name="year"
+                options={YEAR_OPTIONS} value={formData.year} onChange={handleSelectChange} required />
+              <InputField label="GPA or academic standing" id="gpa" name="gpa" inputMode="decimal"
+                placeholder="e.g. 7.8 CGPA" value={formData.gpa}
+                onChange={handleInputChange} required />
+            </div>
+            <InputField label="University" id="university" name="university" autoComplete="organization"
+              placeholder="e.g. BBD University, Lucknow" value={formData.university}
               onChange={handleInputChange} required />
-            <InputField label="Current GPA or Academic Standing:" type="text" id="gpa" name="gpa"
-              placeholder="Enter your current GPA or standing" value={formData.gpa}
+            <InputField label="Main areas of interest in computer science" id="interestAreas" name="interestAreas"
+              placeholder="e.g. web apps, data science, cyber security" value={formData.interestAreas}
               onChange={handleInputChange} required />
-            <TextAreaField label="Relevant Internships or Work Experiences:" 
-              id="internships" name="internships" rows="3" value={formData.internships}
-              onChange={handleTextChange} />
-            <InputField label="Primary Areas of Interest within Computer Science:" 
-              type="text" id="interestAreas" name="interestAreas"
-              placeholder="Enter your areas of interest" value={formData.interestAreas}
-              required onChange={handleInputChange} />
-            <InputField label="Specialized Courses in AI, ML, or Data Science:" 
-              type="text" id="specializedCourses" name="specializedCourses"
-              placeholder="Enter courses you've taken" value={formData.specializedCourses}
+            <InputField label="Courses you've taken in AI, ML or data science" id="specializedCourses" name="specializedCourses"
+              placeholder="e.g. Machine Learning, DBMS, Python for Data Science" value={formData.specializedCourses}
               onChange={handleInputChange} required />
-          </Box>
+            <TextAreaField label="Internships or work experience" id="internships" name="internships"
+              placeholder="Optional - e.g. 2-month web development internship at a startup"
+              value={formData.internships} onChange={handleTextChange} />
+          </>
         );
       case 2:
         return (
-          <Box className="form-content">
-            <Typography variant="h6" gutterBottom sx={{ color: '#1e3a8a', mb: 3 }}>
-              💻 Technical Skills
-            </Typography>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2 }}>
-              <RadioGroup label="Python:" name="python"
-                options={[
-                  { value: "1", label: "Beginner" },
-                  { value: "2", label: "Intermediate" },
-                  { value: "3", label: "Advanced" },
-                ]}
-                value={formData.python} onChange={handleSelectChange} required />
-              <RadioGroup label="Java:" name="java"
-                options={[
-                  { value: "1", label: "Beginner" },
-                  { value: "2", label: "Intermediate" },
-                  { value: "3", label: "Advanced" },
-                ]}
-                value={formData.java} onChange={handleSelectChange} required />
-              <RadioGroup label="Web Development:" name="webdev"
-                options={[
-                  { value: "1", label: "Beginner" },
-                  { value: "2", label: "Intermediate" },
-                  { value: "3", label: "Advanced" },
-                ]}
-                value={formData.webdev} onChange={handleSelectChange} required />
-              <RadioGroup label="Machine Learning:" name="ml"
-                options={[
-                  { value: "1", label: "Beginner" },
-                  { value: "2", label: "Intermediate" },
-                  { value: "3", label: "Advanced" },
-                ]}
-                value={formData.ml} onChange={handleSelectChange} required />
-            </Box>
-            <InputField label="Rate Your Proficiency (1-5):" type="number" 
-              id="proficiency" name="proficiency" placeholder="Rate 1-5"
-              value={formData.proficiency} onChange={handleInputChange} required />
-            <TextAreaField label="Describe a Challenging Technical Project:" 
-              id="challengingProject" name="challengingProject" rows="3"
-              placeholder="Describe a challenging project" value={formData.challengingProject}
-              onChange={handleTextChange} required />
-            <InputField label="Open-Source Contributions:" type="text" 
-              id="openSource" name="openSource"
-              placeholder="Enter details of open-source contributions"
-              value={formData.openSource} onChange={handleInputChange} />
-            <InputField label="Familiar Development Methodologies:" type="text" 
-              id="methodologies" name="methodologies" placeholder="Enter methodologies"
-              value={formData.methodologies} onChange={handleInputChange} />
-            <InputField label="Experience with AI/ML Techniques:" type="text" 
-              id="aiMlTechniques" name="aiMlTechniques" placeholder="Enter AI/ML techniques"
-              value={formData.aiMlTechniques} onChange={handleInputChange} />
-            <InputField label="Experience with Big Data Technologies:" type="text" 
-              id="bigDataTech" name="bigDataTech" placeholder="Enter big data technologies"
-              value={formData.bigDataTech} onChange={handleInputChange} />
-            <InputField label="Experience with Software Testing and QA:" type="text" 
-              id="testing" name="testing" placeholder="Enter experience with testing and QA"
-              value={formData.testing} onChange={handleInputChange} />
-          </Box>
+          <>
+            <SectionTitle icon={LuCode} description="Be honest - this helps us suggest a project you can actually finish.">
+              Your skill levels
+            </SectionTitle>
+            <RadioGroup label="Python" name="python" options={SKILL_LEVEL_OPTIONS}
+              value={formData.python} onChange={handleSelectChange} required />
+            <RadioGroup label="Java" name="java" options={SKILL_LEVEL_OPTIONS}
+              value={formData.java} onChange={handleSelectChange} required />
+            <RadioGroup label="Web development" name="webdev" options={SKILL_LEVEL_OPTIONS}
+              value={formData.webdev} onChange={handleSelectChange} required />
+            <RadioGroup label="Machine learning" name="ml" options={SKILL_LEVEL_OPTIONS}
+              value={formData.ml} onChange={handleSelectChange} required />
+            <RadioGroup label="Overall programming confidence" name="proficiency" layout="inline"
+              options={RATING_OPTIONS} value={formData.proficiency} onChange={handleSelectChange} required
+              helpText="1 = just starting, 5 = very confident" />
+
+            <SectionTitle icon={LuFolderKanban}>Experience</SectionTitle>
+            <TextAreaField label="Describe a challenging technical project you built" id="challengingProject" name="challengingProject"
+              placeholder="What did it do, which tools did you use, and what was hard?"
+              value={formData.challengingProject} onChange={handleTextChange} required />
+            <InputField label="Open-source contributions" id="openSource" name="openSource"
+              placeholder="Optional" value={formData.openSource} onChange={handleInputChange} />
+            <div className="grid gap-x-4 sm:grid-cols-2">
+              <InputField label="Development methodologies" id="methodologies" name="methodologies"
+                placeholder="Optional - e.g. Agile, Scrum" value={formData.methodologies} onChange={handleInputChange} />
+              <InputField label="AI/ML techniques used" id="aiMlTechniques" name="aiMlTechniques"
+                placeholder="Optional - e.g. CNNs, regression" value={formData.aiMlTechniques} onChange={handleInputChange} />
+              <InputField label="Big data technologies" id="bigDataTech" name="bigDataTech"
+                placeholder="Optional - e.g. Spark, Hadoop" value={formData.bigDataTech} onChange={handleInputChange} />
+              <InputField label="Testing / QA experience" id="testing" name="testing"
+                placeholder="Optional - e.g. unit tests, Selenium" value={formData.testing} onChange={handleInputChange} />
+            </div>
+          </>
         );
       case 3:
         return (
-          <Box className="form-content">
-            <Typography variant="h6" gutterBottom sx={{ color: '#1e3a8a', mb: 3 }}>
-              🤖 AI/ML Specific Questions
-            </Typography>
-            <ChecklistGroup label="Areas of AI/ML of Interest:" name="aiMlInterest"
-              options={[
-                { value: "computerVision", label: "Computer Vision" },
-                { value: "nlp", label: "Natural Language Processing" },
-                { value: "reinforcementLearning", label: "Reinforcement Learning" },
-                { value: "generativeAi", label: "Generative AI" },
-                { value: "robotics", label: "Robotics" },
-                { value: "expertSystems", label: "Expert Systems" },
-                { value: "evolutionaryComputation", label: "Evolutionary Computation" },
-                { value: "aiEthics", label: "AI Ethics and Fairness" },
-                { value: "explainableAi", label: "Explainable AI" },
-                { value: "other", label: "Other" },
-              ]}
-              formData={formData} setFormData={setFormData} value={formData.aiMlInterest} required />
-            <TextAreaField label="Significant AI/ML Projects:" id="aiMlProjects" name="aiMlProjects"
-              rows="3" value={formData.aiMlProjects} onChange={handleTextChange} required />
-            <InputField label="Familiar Machine Learning Algorithms:" type="text" id="mlAlgorithms"
-              name="mlAlgorithms" placeholder="Enter familiar algorithms" value={formData.mlAlgorithms}
+          <>
+            <SectionTitle icon={LuBrainCircuit}>AI & machine learning</SectionTitle>
+            <ChecklistGroup label="Which AI/ML areas interest you?" name="aiMlInterest"
+              options={AI_ML_INTEREST_OPTIONS} formData={formData} setFormData={setFormData} required />
+            <TextAreaField label="AI/ML projects you've worked on" id="aiMlProjects" name="aiMlProjects"
+              placeholder="Write “none yet” if you haven't built one" value={formData.aiMlProjects}
+              onChange={handleTextChange} required />
+            <InputField label="ML algorithms you know" id="mlAlgorithms" name="mlAlgorithms"
+              placeholder="e.g. linear regression, decision trees, k-means" value={formData.mlAlgorithms}
               onChange={handleInputChange} required />
-            <TextAreaField label="Experience with Deep Learning Architectures:" id="deepLearning"
-              name="deepLearning" rows="3" value={formData.deepLearning} onChange={handleTextChange} required />
-            <RadioGroup label="Interest in Theoretical vs Practical AI/ML Research:" name="researchInterest"
-              options={[
-                { value: "theoretical", label: "Theoretical Research" },
-                { value: "practical", label: "Practical Applications" },
-              ]}
-              value={formData.researchInterest} onChange={handleSelectChange} required />
-            <TextAreaField label="Biggest Challenges in AI/ML:" id="challenges" name="challenges"
-              rows="3" value={formData.challenges} onChange={handleTextChange} required />
-            <TextAreaField label="AI/ML Competitions Experience:" id="competitions" name="competitions"
-              rows="3" value={formData.competitions} onChange={handleTextChange} />
-            <InputField label="Specific AI/ML Tools or Platforms of Interest:" type="text"
-              id="toolsPlatforms" name="toolsPlatforms" placeholder="Enter tools or platforms"
-              value={formData.toolsPlatforms} onChange={handleInputChange} />
-          </Box>
+            <TextAreaField label="Experience with deep learning architectures" id="deepLearning" name="deepLearning"
+              placeholder="e.g. built a CNN for digit recognition, or “none yet”" value={formData.deepLearning}
+              onChange={handleTextChange} required />
+            <RadioGroup label="Do you prefer theoretical research or practical applications?" name="researchInterest"
+              options={RESEARCH_INTEREST_OPTIONS} value={formData.researchInterest} onChange={handleSelectChange} required />
+            <TextAreaField label="What do you see as the biggest challenges in AI/ML?" id="challenges" name="challenges"
+              value={formData.challenges} onChange={handleTextChange} required />
+            <TextAreaField label="AI/ML competitions (Kaggle, hackathons)" id="competitions" name="competitions"
+              placeholder="Optional" value={formData.competitions} onChange={handleTextChange} />
+            <InputField label="AI/ML tools or platforms you'd like to use" id="toolsPlatforms" name="toolsPlatforms"
+              placeholder="Optional - e.g. TensorFlow, Hugging Face, OpenCV" value={formData.toolsPlatforms} onChange={handleInputChange} />
+          </>
         );
       case 4:
         return (
-          <Box className="form-content">
-            <Typography variant="h6" gutterBottom sx={{ color: '#1e3a8a', mb: 3 }}>
-              🎯 Career Aspirations
-            </Typography>
-            <SelectField label="Post-Graduation Role:" id="postGradRole" name="postGradRole"
-              options={[
-                { value: "dataScientist", label: "Data Scientist" },
-                { value: "mlEngineer", label: "Machine Learning Engineer" },
-                { value: "aiResearcher", label: "AI Researcher" },
-                { value: "fullStackDeveloper", label: "Full-stack Developer with AI focus" },
-                { value: "cloudAiArchitect", label: "Cloud AI Architect" },
-                { value: "aiProductManager", label: "AI Product Manager" },
-                { value: "other", label: "Other" },
-              ]}
-              value={formData.postGradRole} onChange={handleSelectChange} required />
-            <InputField label="Specific Companies or Industries of Interest:" type="text"
-              id="companiesIndustries" name="companiesIndustries" placeholder="Enter companies or industries"
-              value={formData.companiesIndustries} onChange={handleInputChange} required />
-            <RadioGroup label="Considering Further Studies in AI/ML or Related Field:" name="furtherStudies"
-              options={[
-                { value: "yes", label: "Yes" },
-                { value: "no", label: "No" },
-              ]}
-              value={formData.furtherStudies} onChange={handleSelectChange} required />
-            <InputField label="Career Vision in 5 Years:" type="text" id="careerVision" name="careerVision"
-              placeholder="Describe your career vision in 5 years" value={formData.careerVision}
+          <>
+            <SectionTitle icon={LuTarget} description="Your project can double as a portfolio piece for the career you want.">
+              Career goals
+            </SectionTitle>
+            <SelectField label="Role you want after graduation" id="postGradRole" name="postGradRole"
+              options={POST_GRAD_ROLE_OPTIONS} value={formData.postGradRole} onChange={handleSelectChange} required />
+            <InputField label="Companies or industries you're interested in" id="companiesIndustries" name="companiesIndustries"
+              placeholder="e.g. healthcare startups, Google, fintech" value={formData.companiesIndustries}
               onChange={handleInputChange} required />
-            <TextAreaField label="Aspects of AI/ML That Excite You:" id="aiMlExcitement" name="aiMlExcitement"
-              rows="3" value={formData.aiMlExcitement} onChange={handleTextChange} required />
-          </Box>
+            <RadioGroup label="Are you considering further studies (MS / PhD)?" name="furtherStudies"
+              options={YES_NO_OPTIONS} value={formData.furtherStudies} onChange={handleSelectChange} required />
+            <InputField label="Where do you see yourself in 5 years?" id="careerVision" name="careerVision"
+              placeholder="e.g. leading an ML team at a product company" value={formData.careerVision}
+              onChange={handleInputChange} required />
+            <TextAreaField label="What excites you most about AI/ML?" id="aiMlExcitement" name="aiMlExcitement"
+              value={formData.aiMlExcitement} onChange={handleTextChange} required />
+          </>
         );
       case 5:
         return (
-          <Box className="form-content">
-            <Typography variant="h6" gutterBottom sx={{ color: '#1e3a8a', mb: 3 }}>
-              📋 Project Preferences
-            </Typography>
-            <InputField label="Preferred Project Size and Scope:" type="text" id="projectSize"
-              name="projectSize" placeholder="Enter your preferred project size and scope"
-              value={formData.projectSize} onChange={handleInputChange} required />
-            <RadioGroup label="Interest in Team-based vs Individual Projects:" name="teamOrIndividual"
-              options={[
-                { value: "team", label: "Team-based" },
-                { value: "individual", label: "Individual" },
-              ]}
-              value={formData.teamOrIndividual} onChange={handleSelectChange} required />
-            <RadioGroup label="Interest in Startup Potential:" name="startupInterest"
-              options={[
-                { value: "yes", label: "Yes" },
-                { value: "no", label: "No" },
-              ]}
-              value={formData.startupInterest} onChange={handleSelectChange} required />
-            <RadioGroup label="Project Focus:" name="projectFocus"
-              options={[
-                { value: "realWorld", label: "Real-world Problem" },
-                { value: "theoretical", label: "Theoretical/Research" },
-              ]}
-              value={formData.projectFocus} onChange={handleSelectChange} required />
-            <InputField label="Specific Industries for Project Focus:" type="text" id="projectIndustry"
-              name="projectIndustry" placeholder="Enter specific industries" value={formData.projectIndustry}
+          <>
+            <SectionTitle icon={LuFolderKanban}>Project preferences</SectionTitle>
+            <SelectField label="How much time do you have to build the project?" id="projectDuration" name="projectDuration"
+              options={DURATION_OPTIONS} value={formData.projectDuration} onChange={handleSelectChange}
+              helpText="Your project ideas and the week-by-week plan will fit this time." />
+            <InputField label="Preferred project size and scope" id="projectSize" name="projectSize"
+              placeholder="e.g. a working web app with one ML model" value={formData.projectSize}
               onChange={handleInputChange} required />
-            <InputField label="Preferred Data Type for Project:" type="text" id="dataType" name="dataType"
-              placeholder="Enter preferred data types" value={formData.dataType} onChange={handleInputChange} required />
-            <RadioGroup label="Interest in Hardware or Software-based Projects:" name="hardwareSoftware"
-              options={[
-                { value: "hardware", label: "Hardware Components" },
-                { value: "software", label: "Software-based" },
-              ]}
-              value={formData.hardwareSoftware} onChange={handleSelectChange} />
-            <InputField label="Importance of Publication or Patenting:" type="text" id="publicationImportance"
-              name="publicationImportance" placeholder="Describe importance of publication or patenting"
-              value={formData.publicationImportance} onChange={handleInputChange} />
-          </Box>
+            <RadioGroup label="Team or individual project?" name="teamOrIndividual"
+              options={TEAM_OPTIONS} value={formData.teamOrIndividual} onChange={handleSelectChange} required />
+            <RadioGroup label="Should it have startup potential?" name="startupInterest"
+              options={YES_NO_OPTIONS} value={formData.startupInterest} onChange={handleSelectChange} required />
+            <RadioGroup label="Project focus" name="projectFocus"
+              options={PROJECT_FOCUS_OPTIONS} value={formData.projectFocus} onChange={handleSelectChange} required />
+            <div className="grid gap-x-4 sm:grid-cols-2">
+              <InputField label="Industry for the project" id="projectIndustry" name="projectIndustry"
+                placeholder="e.g. agriculture, education" value={formData.projectIndustry}
+                onChange={handleInputChange} required />
+              <InputField label="Preferred data type" id="dataType" name="dataType"
+                placeholder="e.g. images, text, sensor data" value={formData.dataType}
+                onChange={handleInputChange} required />
+            </div>
+            <RadioGroup label="Hardware or software project?" name="hardwareSoftware"
+              options={HARDWARE_SOFTWARE_OPTIONS} value={formData.hardwareSoftware} onChange={handleSelectChange} />
+            <InputField label="How important is publishing a paper or patent?" id="publicationImportance" name="publicationImportance"
+              placeholder="Optional - e.g. would like to publish at a conference" value={formData.publicationImportance}
+              onChange={handleInputChange} />
+          </>
         );
       case 6:
         return (
-          <Box className="form-content">
-            <Typography variant="h6" gutterBottom sx={{ color: '#1e3a8a', mb: 3 }}>
-              🧠 Psychological Assessment
-            </Typography>
-            <RadioGroup label="Approach to Problem-Solving:" name="problemSolving"
-              options={[
-                { value: "detailedPlanning", label: "Plan everything in detail" },
-                { value: "adaptable", label: "Dive in and figure out as I go" },
-                { value: "balanced", label: "Balance planning and adaptability" },
-              ]}
-              value={formData.problemSolving} onChange={handleSelectChange} required />
-            <RadioGroup label="Preferred Approach to Challenging Tasks:" name="challengingTasks"
-              options={[
-                { value: "Break it into smaller parts", label: "Break it into smaller parts" },
-                { value: "Tackle the most difficult aspect first", label: "Tackle the most difficult aspect first" },
-              ]}
-              value={formData.challengingTasks} onChange={handleSelectChange} required />
-            <RadioGroup label="Preferred Learning Method:" name="learningMethod"
-              options={[
-                { value: "Hands-on experimentation", label: "Hands-on experimentation" },
-                { value: "Study theory first", label: "Study theory first" },
-                { value: "Discussion and collaboration", label: "Discussion and collaboration" },
-              ]}
-              value={formData.learningMethod} onChange={handleSelectChange} required />
-            <InputField label="Comfort Level with Ambiguity (1-5):" type="number" id="comfortAmbiguity"
-              name="comfortAmbiguity" placeholder="Rate 1-5" value={formData.comfortAmbiguity}
-              onChange={handleInputChange} required />
-            <RadioGroup label="Preference for Defined Goals vs. Open-ended Exploration:" name="goalPreference"
-              options={[
-                { value: "defined", label: "Clear, defined goals" },
-                { value: "openEnded", label: "Open-ended exploration" },
-              ]}
-              value={formData.goalPreference} onChange={handleSelectChange} required />
-            <TextAreaField label="Handling Setbacks or Failures:" id="setbacks" name="setbacks"
-              rows="3" value={formData.setbacks} onChange={handleTextChange} required />
-            <RadioGroup label="Big-Picture vs. Detail-Oriented:" name="thinkingStyle"
-              options={[
-                { value: "bigPicture", label: "Big-picture thinker" },
-                { value: "detailOriented", label: "Detail-oriented" },
-              ]}
-              value={formData.thinkingStyle} onChange={handleSelectChange} required />
-            <RadioGroup label="Importance of Work-Life Balance:" name="workLifeBalance"
-              options={[
-                { value: "important", label: "Important" },
-                { value: "notImportant", label: "Not Important" },
-              ]}
-              value={formData.workLifeBalance} onChange={handleSelectChange} required />
-          </Box>
+          <>
+            <SectionTitle icon={LuLightbulb} description="There are no right answers - this helps match the project to how you work best.">
+              How you work
+            </SectionTitle>
+            <RadioGroup label="How do you approach problem-solving?" name="problemSolving"
+              options={PROBLEM_SOLVING_OPTIONS} value={formData.problemSolving} onChange={handleSelectChange} required />
+            <RadioGroup label="Faced with a hard task, you usually…" name="challengingTasks"
+              options={CHALLENGING_TASK_OPTIONS} value={formData.challengingTasks} onChange={handleSelectChange} required />
+            <RadioGroup label="How do you learn best?" name="learningMethod"
+              options={LEARNING_METHOD_OPTIONS} value={formData.learningMethod} onChange={handleSelectChange} required />
+            <RadioGroup label="How comfortable are you with ambiguity?" name="comfortAmbiguity" layout="inline"
+              options={RATING_OPTIONS} value={formData.comfortAmbiguity} onChange={handleSelectChange} required
+              helpText="1 = I need clear instructions, 5 = I enjoy figuring things out" />
+            <RadioGroup label="Do you prefer defined goals or open-ended exploration?" name="goalPreference"
+              options={GOAL_PREFERENCE_OPTIONS} value={formData.goalPreference} onChange={handleSelectChange} required />
+            <TextAreaField label="How do you handle setbacks or failures?" id="setbacks" name="setbacks"
+              value={formData.setbacks} onChange={handleTextChange} required />
+            <RadioGroup label="Thinking style" name="thinkingStyle"
+              options={THINKING_STYLE_OPTIONS} value={formData.thinkingStyle} onChange={handleSelectChange} required />
+            <RadioGroup label="How important is work-life balance during the project?" name="workLifeBalance"
+              options={WORK_LIFE_OPTIONS} value={formData.workLifeBalance} onChange={handleSelectChange} required />
+          </>
         );
       case 7:
         return (
-          <Box className="form-content">
-            <Typography variant="h6" gutterBottom sx={{ color: '#1e3a8a', mb: 3 }}>
-              🌐 Interdisciplinary Interests
-            </Typography>
-            <InputField label="Other Academic Fields of Interest:" type="text" id="otherFields"
-              name="otherFields" placeholder="Enter other academic fields" value={formData.otherFields}
+          <>
+            <SectionTitle icon={LuGlobe}>Interests beyond CS</SectionTitle>
+            <InputField label="Other academic fields you're interested in" id="otherFields" name="otherFields"
+              placeholder="e.g. psychology, economics, biology" value={formData.otherFields}
               onChange={handleInputChange} required />
-            <InputField label="Global Issues or Causes You're Passionate About:" type="text"
-              id="globalIssues" name="globalIssues" placeholder="Enter global issues or causes"
-              value={formData.globalIssues} onChange={handleInputChange} required />
-            <InputField label="Hobbies or Skills Outside Computer Science:" type="text" id="hobbies"
-              name="hobbies" placeholder="Enter hobbies or skills" value={formData.hobbies}
+            <InputField label="Global issues or causes you care about" id="globalIssues" name="globalIssues"
+              placeholder="e.g. climate change, mental health, education access" value={formData.globalIssues}
               onChange={handleInputChange} required />
-            <InputField label="Interest in AI/ML Projects with Other Disciplines:" type="text"
-              id="interdisciplinaryProjects" name="interdisciplinaryProjects" placeholder="Enter interdisciplinary interests"
-              value={formData.interdisciplinaryProjects} onChange={handleInputChange} required />
-            <InputField label="Inspiring Non-CS Courses:" type="text" id="inspiringCourses"
-              name="inspiringCourses" placeholder="Enter non-CS courses" value={formData.inspiringCourses}
-              onChange={handleInputChange} />
-            <InputField label="Emerging Technologies Exciting to You:" type="text" id="emergingTech"
-              name="emergingTech" placeholder="Enter emerging technologies" value={formData.emergingTech}
-              onChange={handleInputChange} />
-          </Box>
+            <InputField label="Hobbies or skills outside computer science" id="hobbies" name="hobbies"
+              placeholder="e.g. photography, music, cricket" value={formData.hobbies}
+              onChange={handleInputChange} required />
+            <InputField label="Interest in combining AI/ML with other fields" id="interdisciplinaryProjects" name="interdisciplinaryProjects"
+              placeholder="e.g. AI for agriculture or healthcare" value={formData.interdisciplinaryProjects}
+              onChange={handleInputChange} required />
+            <div className="grid gap-x-4 sm:grid-cols-2">
+              <InputField label="Inspiring non-CS courses" id="inspiringCourses" name="inspiringCourses"
+                placeholder="Optional" value={formData.inspiringCourses} onChange={handleInputChange} />
+              <InputField label="Emerging tech that excites you" id="emergingTech" name="emergingTech"
+                placeholder="Optional - e.g. AR, edge AI" value={formData.emergingTech} onChange={handleInputChange} />
+            </div>
+
+            <div className="mt-8 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+              <SectionTitle icon={LuSlidersHorizontal} description="Choose how you'd like your results.">
+                Result settings
+              </SectionTitle>
+              <RadioGroup label="What would you like?" name="resultIdeas"
+                options={NUM_IDEAS_OPTIONS} value={formData.resultIdeas} onChange={handleSelectChange} />
+              <RadioGroup label="Project difficulty" name="resultDifficulty"
+                options={DIFFICULTY_OPTIONS} value={formData.resultDifficulty} onChange={handleSelectChange} />
+              <SelectField label="Language of the answer" id="resultLanguage" name="resultLanguage"
+                options={LANGUAGE_OPTIONS} value={formData.resultLanguage} onChange={handleSelectChange} />
+            </div>
+          </>
         );
       default:
         return null;
     }
   };
 
+  const errorEntries = Object.entries(visibleErrors);
+  const requiredLabels = REQUIRED_BY_STEP[currentPage] || {};
+  const isLastStep = currentPage === STEPS.length;
+
   return (
-    <ThemeProvider theme={theme}>
-      <Box sx={{ 
-        minHeight: '100vh', 
-        width: '100%',
-        background: 'linear-gradient(135deg, #001f3f 0%, #003366 50%, #001f3f 100%)',
-        backgroundSize: '200% 200%',
-        animation: 'gradientMove 15s ease infinite',
-        paddingTop: '20px',
-        paddingBottom: '40px',
-        position: 'relative',
-        overflow: 'auto',
-        display: 'flex',
-        flexDirection: 'column',
-        '@keyframes gradientMove': {
-          '0%': { backgroundPosition: '0% 50%' },
-          '50%': { backgroundPosition: '100% 50%' },
-          '100%': { backgroundPosition: '0% 50%' },
-        },
-      }}>
-        <AnimatedBackground />
-        <ToastContainer position="top-right" autoClose={3000} theme="colored" />
-        
-        <Container maxWidth="md" sx={{ position: 'relative', zIndex: 1, px: { xs: 2, sm: 3, md: 4 } }}>
-          <Typography 
-            ref={titleRef}
-            variant="h4" 
-            align="center" 
-            gutterBottom 
-            sx={{ 
-              mb: 3, 
-              mt: 2,
-              color: 'white',
-              textShadow: '2px 4px 10px rgba(0,0,0,0.3)',
-              fontWeight: 800 
-            }}
-          >
-            🎓 Project Assessment Form
-          </Typography>
+    <div className="relative overflow-hidden">
+      {/* Soft decorative background (static, no animation) */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-80 bg-gradient-to-b from-primary/15 to-transparent" />
 
-          <Paper 
-            ref={formRef}
-            elevation={24} 
-            sx={{ 
-              p: { xs: 2, sm: 3, md: 4 }, 
-              borderRadius: 4,
-              backgroundColor: 'rgba(255, 255, 255, 0.98)',
-              maxWidth: '100%',
-              overflow: 'hidden',
-            }}
-          >
-              <Stepper activeStep={currentPage - 1} alternativeLabel sx={{ mb: 4 }}>
-                {steps.map((label) => (
-                  <Step key={label}>
-                    <StepLabel>{label}</StepLabel>
-                  </Step>
+      <GeneratingOverlay open={isSubmitting} />
+
+      <div className="relative mx-auto max-w-3xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
+        <div className="mb-8 text-center">
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1 text-sm font-semibold text-accent">
+            <LuSparkles aria-hidden="true" className="h-4 w-4" />
+            AI-powered project advisor
+          </p>
+          <h1 className="text-balance text-3xl font-extrabold tracking-tight text-heading sm:text-4xl">
+            Find your perfect final year project
+          </h1>
+          <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">
+            Answer 7 short steps (about 10 minutes). We'll suggest projects matched to your skills, interests and career goals.
+          </p>
+        </div>
+
+        <div ref={cardRef} className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-8">
+          <FormStepper steps={STEPS} current={currentPage} onStepClick={goToStep} />
+
+          {errorEntries.length > 0 && (
+            <div
+              ref={summaryRef}
+              tabIndex={-1}
+              role="alert"
+              className="mb-6 rounded-2xl border border-destructive/40 bg-destructive/5 p-4 outline-none focus:ring-2 focus:ring-destructive/40"
+            >
+              <p className="flex items-center gap-2 font-semibold text-destructive">
+                <LuCircleAlert aria-hidden="true" className="h-5 w-5" />
+                Please complete {errorEntries.length} {errorEntries.length === 1 ? "field" : "fields"} to continue
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {errorEntries.map(([name]) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      onClick={() => focusField(name)}
+                      className="min-h-[36px] rounded-lg bg-card px-3 text-sm font-medium text-foreground underline decoration-destructive/50 underline-offset-2 hover:bg-destructive/10"
+                    >
+                      {requiredLabels[name] || name}
+                    </button>
+                  </li>
                 ))}
-              </Stepper>
+              </ul>
+            </div>
+          )}
 
-              <Box component="form" onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
+            <FormErrorsContext.Provider value={visibleErrors}>
+              <div key={currentPage} className="motion-safe:animate-[fadeIn_200ms_ease-out]">
                 {renderPageContent()}
+              </div>
+            </FormErrorsContext.Provider>
 
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 4, pt: 3, borderTop: '2px solid #e5e7eb' }}>
-                  {currentPage > 1 && (
-                    <Button 
-                      variant="contained" 
-                      onClick={handlePrevious}
-                      sx={{ 
-                        bgcolor: '#6b7280',
-                        '&:hover': { bgcolor: '#4b5563' }
-                      }}
-                    >
-                      ← Previous
-                    </Button>
-                  )}
-                  {currentPage < 7 ? (
-                    <Button 
-                      variant="contained" 
-                      onClick={handleNext}
-                      sx={{ marginLeft: currentPage === 1 ? 'auto' : 0 }}
-                    >
-                      Next →
-                    </Button>
+            <div className="mt-8 flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:items-center">
+              {currentPage > 1 ? (
+                <button
+                  type="button"
+                  onClick={handlePrevious}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-input bg-card px-5 font-semibold text-foreground transition-colors duration-150 hover:bg-muted"
+                >
+                  <LuArrowLeft aria-hidden="true" className="h-5 w-5" />
+                  Back
+                </button>
+              ) : null}
+
+              <p className="flex items-center gap-1.5 text-sm text-muted-foreground sm:mx-auto" aria-live="polite">
+                {draftSaved && (
+                  <>
+                    <LuCircleCheck aria-hidden="true" className="h-4 w-4 text-success" />
+                    Answers saved on this device
+                  </>
+                )}
+              </p>
+
+              {isLastStep ? (
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-primary px-6 font-semibold text-primary-foreground shadow-sm transition-colors duration-150 hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto"
+                >
+                  {isSubmitting ? (
+                    <LuLoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />
                   ) : (
-                    <Button 
-                      type="submit"
-                      variant="contained"
-                      disabled={isSubmitting}
-                      sx={{ 
-                        marginLeft: 'auto',
-                        bgcolor: '#10b981',
-                        '&:hover': { bgcolor: '#059669' }
-                      }}
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <CircularProgress size={20} sx={{ mr: 1, color: 'white' }} />
-                          Submitting...
-                        </>
-                      ) : (
-                        '✓ Submit Form'
-                      )}
-                    </Button>
+                    <LuSparkles aria-hidden="true" className="h-5 w-5" />
                   )}
-                </Box>
-              </Box>
-            </Paper>
-        </Container>
-      </Box>
-    </ThemeProvider>
+                  {isSubmitting ? "Generating…" : "Generate my project ideas"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-primary px-6 font-semibold text-primary-foreground shadow-sm transition-colors duration-150 hover:bg-primary-hover sm:ml-auto"
+                >
+                  Next: {STEPS[currentPage].label}
+                  <LuArrowRight aria-hidden="true" className="h-5 w-5" />
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
+
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          Your answers stay in this browser. The API key is never stored.
+        </p>
+      </div>
+    </div>
   );
 };
 
