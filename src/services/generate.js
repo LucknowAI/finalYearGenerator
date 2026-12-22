@@ -1,97 +1,152 @@
 import { API_ENDPOINTS } from "./api";
 
-/**
- * Ask the backend for project ideas.
- * Always resolves (never throws) to { ok: true, markdown, model } or
- * { ok: false, error } so callers only need one code path.
- */
-export const generateProjects = async (payload) => {
-  try {
-    const response = await fetch(API_ENDPOINTS.PROCESS_FORM, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+const NETWORK_ERROR = "Could not reach the server. Check that the backend is running and try again.";
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        error: `The server returned an error (HTTP ${response.status}). Please try again.`,
-      };
+/** Parse server-sent events from a fetch body, calling onEvent(name, data) for each. */
+const readEvents = async (body, onEvent) => {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+    const blocks = buffer.split("\n\n");
+    buffer = done ? "" : blocks.pop();
+    for (const block of blocks) {
+      let event = "message";
+      let data = "";
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        else if (line.startsWith("data:")) data += line.slice(5).trim();
+      }
+      if (data) onEvent(event, JSON.parse(data));
     }
-
-    const body = await response.json();
-    if (body && body.success && typeof body.data === "string" && body.data.trim()) {
-      return { ok: true, markdown: body.data, model: body.model };
-    }
-    return { ok: false, error: friendlyError(body && body.error) };
-  } catch (err) {
-    return {
-      ok: false,
-      error:
-        "Could not reach the server. Check that the backend is running and try again.",
-    };
+    if (done) return;
   }
 };
 
 /**
- * Ask the backend for a learn-and-build plan for one chosen idea.
- * Resolves to { ok: true, plan, model } or { ok: false, error }.
+ * POST to the backend. Always resolves (never throws) to { ok: true, body }
+ * or { ok: false, error } so callers only need one code path.
+ *
+ * With onDelta, asks for a streamed (SSE) answer: onDelta(textSoFar) runs as
+ * chunks arrive and the result is { ok: true, streamed: true, body: { text, model } }.
+ * Errors the server catches before streaming - or a server that does not
+ * stream at all - still come back as plain JSON (streamed: false).
  */
+const post = async (url, payload, onDelta) => {
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(onDelta ? { Accept: "text/event-stream" } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return { ok: false, error: NETWORK_ERROR };
+  }
+
+  const type = (response.headers && response.headers.get("content-type")) || "";
+  if (onDelta && response.ok && type.includes("text/event-stream") && response.body) {
+    let text = "";
+    let model;
+    let error;
+    try {
+      await readEvents(response.body, (event, data) => {
+        if (event === "delta") {
+          text += data.text;
+          onDelta(text);
+        } else if (event === "done") model = data.model;
+        else if (event === "error") error = data.error;
+      });
+    } catch {
+      return { ok: false, error: "The connection dropped before the answer finished. Please try again." };
+    }
+    if (error || model === undefined) return { ok: false, error: friendlyError(error || "") };
+    return { ok: true, streamed: true, body: { text, model } };
+  }
+
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    // not JSON (e.g. a proxy error page) - handled below
+  }
+  if (!response.ok || !body || !body.success) {
+    if (body && body.error) return { ok: false, error: friendlyError(body.error) };
+    return { ok: false, error: `The server returned an error (HTTP ${response.status}). Please try again.` };
+  }
+  return { ok: true, streamed: false, body };
+};
+
+const isText = (s) => typeof s === "string" && s.trim() !== "";
+
+/**
+ * Ask the backend for project ideas: { ok: true, markdown, model } or { ok: false, error }.
+ * Pass onDelta(markdownSoFar) to stream the ideas as they are written.
+ */
+export const generateProjects = async (payload, { onDelta } = {}) => {
+  const r = await post(API_ENDPOINTS.PROCESS_FORM, payload, onDelta);
+  if (!r.ok) return r;
+  const markdown = r.streamed ? r.body.text : r.body.data;
+  return isText(markdown) ? { ok: true, markdown, model: r.body.model } : { ok: false, error: friendlyError("") };
+};
+
+/** Ask for the skill gap + roadmap of the chosen idea: { ok, plan, model } or { ok: false, error }. */
 export const requestProjectPlan = async (payload) => {
-  try {
-    const response = await fetch(API_ENDPOINTS.PROJECT_PLAN, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!response.ok) {
-      return {
-        ok: false,
-        error: `The server returned an error (HTTP ${response.status}). Please try again.`,
-      };
-    }
-    const body = await response.json();
-    if (body && body.success && body.plan && Array.isArray(body.plan.skill_gap)) {
-      return { ok: true, plan: body.plan, model: body.model };
-    }
-    return { ok: false, error: friendlyError(body && body.error) };
-  } catch (err) {
-    return {
-      ok: false,
-      error: "Could not reach the server. Check that the backend is running and try again.",
-    };
-  }
+  const r = await post(API_ENDPOINTS.PROJECT_PLAN, payload);
+  if (!r.ok) return r;
+  const { plan, model } = r.body;
+  return plan && Array.isArray(plan.skill_gap) ? { ok: true, plan, model } : { ok: false, error: friendlyError("") };
 };
 
 /**
- * Ask the project mentor chatbot a question.
- * Resolves to { ok: true, reply } or { ok: false, error }.
+ * Ask the mentor chatbot: { ok: true, reply } or { ok: false, error }.
+ * Pass onDelta(replySoFar) to stream the reply as it is written.
  */
-export const requestProjectChat = async (payload) => {
-  try {
-    const response = await fetch(API_ENDPOINTS.PROJECT_CHAT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!response.ok) {
-      return {
-        ok: false,
-        error: `The server returned an error (HTTP ${response.status}). Please try again.`,
-      };
-    }
-    const body = await response.json();
-    if (body && body.success && typeof body.reply === "string" && body.reply.trim()) {
-      return { ok: true, reply: body.reply };
-    }
-    return { ok: false, error: friendlyError(body && body.error) };
-  } catch (err) {
-    return {
-      ok: false,
-      error: "Could not reach the server. Check that the backend is running and try again.",
-    };
-  }
+export const requestProjectChat = async (payload, { onDelta } = {}) => {
+  const r = await post(API_ENDPOINTS.PROJECT_CHAT, payload, onDelta);
+  if (!r.ok) return r;
+  const reply = ((r.streamed ? r.body.text : r.body.reply) || "").trim();
+  return reply ? { ok: true, reply } : { ok: false, error: friendlyError("") };
+};
+
+/** POST and return body[field] when check(value) passes: { ok: true, [field], model } or { ok: false, error }. */
+const requestField = async (url, payload, field, check) => {
+  const r = await post(url, payload);
+  if (!r.ok) return r;
+  const value = r.body[field];
+  return check(value) ? { ok: true, [field]: value, model: r.body.model } : { ok: false, error: friendlyError("") };
+};
+
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** Re-plan the unfinished roadmap: { ok, replan: { summary, phases, dropped } } or { ok: false, error }. */
+export const requestReplan = (payload) =>
+  requestField(API_ENDPOINTS.PROJECT_REPLAN, payload, "replan", (v) => isObj(v) && Array.isArray(v.phases) && v.phases.length > 0);
+
+/** One examiner turn: { ok, turn: { evaluation, next, summary } } or { ok: false, error }. */
+export const requestVivaTurn = async (payload) => {
+  const r = await post(API_ENDPOINTS.PROJECT_VIVA, payload);
+  if (!r.ok) return r;
+  const { evaluation = null, next = null, summary = null } = r.body;
+  if (!next && !summary) return { ok: false, error: friendlyError("") };
+  return { ok: true, turn: { evaluation, next, summary } };
+};
+
+/** Actors and use cases for the use-case diagram: { ok, use_cases } or { ok: false, error }. */
+export const requestUseCases = (payload) =>
+  requestField(API_ENDPOINTS.USE_CASES, payload, "use_cases", (v) => isObj(v) && Array.isArray(v.actors) && Array.isArray(v.use_cases));
+
+/** AI polish for the weekly report; streams with onDelta. { ok, summary } or { ok: false, error }. */
+export const requestProgressReport = async (payload, { onDelta } = {}) => {
+  const r = await post(API_ENDPOINTS.PROGRESS_REPORT, payload, onDelta);
+  if (!r.ok) return r;
+  const summary = ((r.streamed ? r.body.text : r.body.summary) || "").trim();
+  return summary ? { ok: true, summary } : { ok: false, error: friendlyError("") };
 };
 
 /** Turn raw provider errors into something a student can act on. */
