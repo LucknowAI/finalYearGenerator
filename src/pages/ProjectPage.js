@@ -5,18 +5,19 @@ import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
   LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper,
-  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuNetwork, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
+  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuNetwork, LuCopy, LuCheck, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
 } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
 import ReplanDialog from "../components/project/ReplanDialog";
 import ScreenDeck from "../components/project/ScreenDeck";
+import { taskTag } from "../services/github";
 
 import { phaseWeekRanges, scheduleStatus } from "../services/schedule";
 import { renderMarkdown } from "../services/markdown";
 import { resourceLink } from "../services/resources";
 import {
   applyReplan, buildProgress, getChat, getProject, isBuildUnlocked, learningProgress, projectStart, projectWeeks,
-  pushedProgress, skipLearning, togglePushed, toggleTask, undoReplan, unpushedDoneTasks, updateProject,
+  pushedProgress, setRepoUrl, skipLearning, togglePushed, toggleTask, undoReplan, unpushedDoneTasks, updateProject,
 } from "../services/projects";
 import { primaryBtn, secondaryBtn } from "./ResultPage";
 import "./ResultPage.css";
@@ -319,7 +320,27 @@ const Datasets = ({ datasets }) => (
 );
 
 /** A roadmap task: checkbox, "How to do it" brief and a button to ask the AI mentor. */
-const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogglePushed, overdue }) => {
+/** The task's commit tag with a Copy button, so commits link to it automatically. */
+const TaskTag = ({ tag }) => {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => navigator.clipboard && navigator.clipboard.writeText(tag).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }, () => {})}
+      title="Copy this tag into your commit message"
+      className="inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 font-mono text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      {tag}
+      {copied ? <LuCheck aria-hidden="true" className="h-3 w-3" /> : <LuCopy aria-hidden="true" className="h-3 w-3" />}
+      <span className="sr-only">{copied ? " copied" : " copy tag"}</span>
+    </button>
+  );
+};
+
+const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogglePushed, overdue, tag, evidence }) => {
   const how = task.how || [];
   const changes = task.changes || [];
   const hasBrief = how.length > 0 || changes.length > 0 || Boolean(task.done_when);
@@ -359,6 +380,17 @@ const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogg
           {pushed && <LuCircleCheck aria-hidden="true" className="h-3.5 w-3.5" />}
           <span className="sr-only"> to GitHub: {task.text}</span>
         </button>
+        {evidence && (
+          <a
+            href={evidence.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mx-2 inline-flex min-h-[40px] items-center gap-1 self-start whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-success hover:bg-success/10 sm:mx-0 sm:self-center"
+          >
+            ✓ commit {evidence.sha}<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        )}
+        {tag && <span className="mx-2 self-start sm:mx-0 sm:self-center"><TaskTag tag={tag} /></span>}
         <button
           type="button"
           onClick={onAsk}
@@ -520,6 +552,8 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onPro
         repoUrl={project.repoUrl || ""}
         pushed={pushedAll}
         onSave={onRepoChange}
+        project={project}
+        onProjectChange={onProjectChange}
       />
 
       {notPushed > 0 && (
@@ -528,7 +562,7 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onPro
             <LuGithub aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
             <span>
               <span className="font-semibold">{notPushed} finished {notPushed === 1 ? "task is" : "tasks are"} not on GitHub yet.</span>{" "}
-              Commit and push them, or mark them “Pushed”.
+              Commit and push them{project.repoUrl ? " with their tag" : ""}, or mark them “Pushed”.
             </span>
           </summary>
           <ul className="mt-2 list-disc pl-10">
@@ -588,6 +622,8 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onPro
                     pushed={Boolean(pushed[task.id])}
                     onTogglePushed={() => onTogglePushed(task.id)}
                     overdue={isPast && !project.done[task.id]}
+                    tag={project.repoUrl ? taskTag(task.id, project) : null}
+                    evidence={(project.pushEvidence || {})[task.id]}
                   />
                 ))}
               </ul>
@@ -731,7 +767,7 @@ const ProjectPage = () => {
           onToggle={handleToggle}
           onAsk={setChatThread}
           onTogglePushed={(taskId) => setProject(togglePushed(project.id, taskId))}
-          onRepoChange={(repoUrl) => setProject(updateProject(project.id, { repoUrl }))}
+          onRepoChange={(repoUrl) => setProject(setRepoUrl(project.id, repoUrl))}
           onProjectChange={(updated) => updated && setProject(updated)}
         />
       ),

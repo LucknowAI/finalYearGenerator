@@ -88,6 +88,9 @@ export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model
     planHistory: [],     // [{ savedAt, roadmap }] - roadmaps before a re-plan, newest last
     vivas: [],           // practice viva sessions, newest last (see viva.js)
     useCases: null,      // { createdAt, actors, use_cases, links } for the use-case diagram
+    githubCache: null,   // { repo, fetchedAt, commits } - refetchable, dropped on import
+    pushEvidence: {},    // { taskId: { sha, url, source: "tag" | "confirmed" } }
+    dismissedMatches: {}, // { taskId: [sha] } - suggestions the student rejected
   };
   const list = [project, ...read()].slice(0, MAX_PROJECTS);
   let saved = write(list);
@@ -162,18 +165,75 @@ export const togglePushed = (id, taskId) => {
   const project = getProject(id);
   if (!project) return null;
   const pushed = { ...(project.pushed || {}) };
-  if (pushed[taskId]) delete pushed[taskId];
-  else pushed[taskId] = true;
-  return updateProject(id, { pushed });
+  const pushEvidence = { ...(project.pushEvidence || {}) };
+  if (pushed[taskId]) {
+    delete pushed[taskId];
+    delete pushEvidence[taskId]; // unticking by hand also drops the commit link
+  } else pushed[taskId] = true;
+  return updateProject(id, { pushed, pushEvidence });
+};
+
+/** Change the repo link; the commit cache belongs to the old repo, so it is cleared. */
+export const setRepoUrl = (id, repoUrl) => {
+  const project = getProject(id);
+  if (!project) return null;
+  return updateProject(id, repoUrl === project.repoUrl ? { repoUrl } : { repoUrl, githubCache: null });
+};
+
+const MAX_CACHED_COMMITS = 300;
+const MAX_DISMISSED = 20;
+
+/**
+ * Store fetched commits, and link every task whose tag (#T3-2) is in a commit
+ * message as pushed, with that commit as evidence. Never changes `done`.
+ */
+export const saveRepoActivity = (id, { repo, fetchedAt, commits }, findTaggedTasks) => {
+  const project = getProject(id);
+  if (!project) return null;
+  const pushed = { ...(project.pushed || {}) };
+  const pushEvidence = { ...(project.pushEvidence || {}) };
+  // oldest first, so a task keeps the first commit that tagged it
+  [...commits].reverse().forEach((c) => {
+    findTaggedTasks(c.message, project).forEach((taskId) => {
+      if (pushEvidence[taskId] || !c.url) return;
+      pushed[taskId] = true;
+      pushEvidence[taskId] = { sha: c.sha, url: c.url, source: "tag" };
+    });
+  });
+  return updateProject(id, {
+    githubCache: { repo, fetchedAt, commits: commits.slice(0, MAX_CACHED_COMMITS) },
+    pushed,
+    pushEvidence,
+  });
+};
+
+/** The student confirmed a suggested commit for a task. */
+export const confirmMatch = (id, taskId, commit) => {
+  const project = getProject(id);
+  if (!project || !commit.url) return project;
+  return updateProject(id, {
+    pushed: { ...(project.pushed || {}), [taskId]: true },
+    pushEvidence: { ...(project.pushEvidence || {}), [taskId]: { sha: commit.sha, url: commit.url, source: "confirmed" } },
+  });
+};
+
+/** "Not this": never suggest this commit for this task again. */
+export const dismissMatch = (id, taskId, sha) => {
+  const project = getProject(id);
+  if (!project) return null;
+  const dismissed = { ...(project.dismissedMatches || {}) };
+  dismissed[taskId] = [...(dismissed[taskId] || []), sha].slice(-MAX_DISMISSED);
+  return updateProject(id, { dismissedMatches: dismissed });
 };
 
 export const pushedProgress = (project) => progress(roadmapTaskIds(project), project.pushed || {});
 
 /** Tasks marked done that are not on GitHub yet. */
+/** Done tasks with neither a "pushed" mark nor commit evidence. */
 export const unpushedDoneTasks = (project) =>
   (project.plan.roadmap || [])
     .flatMap((ph) => ph.tasks)
-    .filter((t) => project.done[t.id] && !(project.pushed || {})[t.id]);
+    .filter((t) => project.done[t.id] && !(project.pushed || {})[t.id] && !(project.pushEvidence || {})[t.id]);
 
 export const unpushedDoneCount = (project) => unpushedDoneTasks(project).length;
 
@@ -335,6 +395,27 @@ export const cleanUseCases = (v) => {
   return { createdAt: isDate(v.createdAt) ? v.createdAt : new Date().toISOString(), actors, use_cases: useCases, links };
 };
 
+const cleanEvidence = (v, plan) => {
+  if (!isObject(v)) return {};
+  const ids = new Set((plan.roadmap || []).flatMap((ph) => (Array.isArray(ph.tasks) ? ph.tasks : []).map((t) => t && t.id)));
+  return Object.fromEntries(
+    Object.entries(v)
+      .filter(([taskId, e]) => ids.has(taskId) && isObject(e) && typeof e.sha === "string" && /^[0-9a-f]{4,40}$/i.test(e.sha)
+        && typeof e.url === "string" && e.url.startsWith("https://github.com/") && e.url.length <= 300)
+      .map(([taskId, e]) => [taskId, { sha: e.sha.slice(0, 7), url: e.url, source: e.source === "confirmed" ? "confirmed" : "tag" }])
+  );
+};
+
+const cleanDismissed = (v) =>
+  isObject(v)
+    ? Object.fromEntries(
+        Object.entries(v)
+          .slice(0, 200)
+          .filter(([, shas]) => Array.isArray(shas))
+          .map(([taskId, shas]) => [taskId.slice(0, 60), shas.filter((x) => typeof x === "string").slice(-20).map((x) => x.slice(0, 40))])
+      )
+    : {};
+
 const cleanDoneAt = (v, done) =>
   isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, d]) => done[k] && isDate(d))) : {};
 const trueKeys = (v) =>
@@ -386,6 +467,9 @@ const cleanProject = (p) => {
     planHistory: cleanPlanHistory(p.planHistory),
     vivas: cleanVivas(p.vivas),
     useCases: cleanUseCases(p.useCases),
+    // githubCache is only a cache: dropped on import, refetched on Refresh
+    pushEvidence: cleanEvidence(p.pushEvidence, plan),
+    dismissedMatches: cleanDismissed(p.dismissedMatches),
   };
 };
 

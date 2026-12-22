@@ -242,3 +242,36 @@ test("useCases are sanitized on import", () => {
   expect(uc.links).toEqual([{ actor: "a1", use_case: "u1" }]);
   expect(getProject("v").useCases).toBeNull();
 });
+
+import { confirmMatch, dismissMatch, saveRepoActivity, setRepoUrl } from "./projects";
+import { findTaggedTasks } from "./github";
+
+test("tagged commits mark tasks pushed with evidence, without touching done", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  const after = saveRepoActivity(p.id, { repo: "a/b", fetchedAt: "2026-01-10T00:00:00Z",
+    commits: [{ sha: "1a2b3c4", message: "#T1-1 install", date: "2026-01-09", url: "https://github.com/a/b/commit/1a2b3c4" }] }, findTaggedTasks);
+  expect(after.pushed["r-0-0"]).toBe(true);
+  expect(after.pushEvidence["r-0-0"]).toEqual({ sha: "1a2b3c4", url: "https://github.com/a/b/commit/1a2b3c4", source: "tag" });
+  expect(after.done).toEqual({});
+
+  const unticked = togglePushed(p.id, "r-0-0");
+  expect(unticked.pushEvidence).toEqual({});
+
+  const linked = confirmMatch(p.id, "r-0-1", { sha: "9f9f9f9", url: "https://github.com/a/b/commit/9" });
+  expect(linked.pushEvidence["r-0-1"].source).toBe("confirmed");
+  expect(dismissMatch(p.id, "r-0-1", "abc").dismissedMatches).toEqual({ "r-0-1": ["abc"] });
+});
+
+test("changing the repo clears the cache; import drops cache and unsafe evidence", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  updateProject(p.id, { repoUrl: "https://github.com/a/b", githubCache: { repo: "a/b", fetchedAt: "2026-01-01", commits: [] } });
+  expect(setRepoUrl(p.id, "https://github.com/a/b").githubCache).not.toBeNull();
+  expect(setRepoUrl(p.id, "https://github.com/a/c").githubCache).toBeNull();
+
+  const bad = { id: "g", plan: SAMPLE_PLAN, githubCache: { repo: "a/b", commits: [] },
+    pushEvidence: { "r-0-0": { sha: "abc1234", url: "javascript:alert(1)" }, "r-0-1": { sha: "abc1234", url: "https://github.com/a/b/commit/1" }, ghost: { sha: "abc1234", url: "https://github.com/x" } } };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [bad] }));
+  const g = getProject("g");
+  expect(g.githubCache).toBeUndefined();
+  expect(Object.keys(g.pushEvidence)).toEqual(["r-0-1"]);
+});
