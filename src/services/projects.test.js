@@ -99,3 +99,132 @@ test.each([
 ])("normalizeRepoUrl(%p)", (input, expected) => {
   expect(normalizeRepoUrl(input)).toBe(expected);
 });
+
+import { exportProjects, importProjects, MAX_PROJECTS } from "./projects";
+
+test("export then import restores progress on a fresh browser", () => {
+  const p = createProject({ title: "Crop", plan: SAMPLE_PLAN });
+  toggleTask(p.id, "l-1-0");
+  togglePushed(p.id, "r-0-0");
+  updateProject(p.id, { repoUrl: "https://github.com/me/crop" });
+  const backup = exportProjects();
+
+  window.localStorage.clear();
+  expect(importProjects(backup)).toEqual({ ok: true, imported: 1, replaced: 0 });
+  const restored = getProject(p.id);
+  expect(restored.done).toEqual({ "l-1-0": true });
+  expect(restored.pushed).toEqual({ "r-0-0": true });
+  expect(restored.repoUrl).toBe("https://github.com/me/crop");
+
+  // importing again replaces by id instead of duplicating
+  expect(importProjects(backup)).toEqual({ ok: true, imported: 1, replaced: 1 });
+  expect(listProjects()).toHaveLength(1);
+});
+
+test("import rejects bad files without touching saved projects", () => {
+  createProject({ title: "Keep me", plan: SAMPLE_PLAN });
+  expect(importProjects("not json").ok).toBe(false);
+  expect(importProjects(JSON.stringify({ projects: [] })).error).toMatch(/not a project backup/);
+  expect(importProjects(JSON.stringify({ format: "fyg.projects", version: 99, projects: [] })).error).toMatch(/newer version/);
+  expect(importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [{ id: "x" }] })).error).toMatch(/No projects/);
+  expect(listProjects().map((p) => p.title)).toEqual(["Keep me"]);
+});
+
+test("import drops unsafe links and refuses to go over the project limit", () => {
+  const evil = { id: "e", title: "E", plan: SAMPLE_PLAN, repoUrl: "javascript:alert(1)", done: { a: true, b: "yes" } };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [evil] }));
+  expect(getProject("e").repoUrl).toBe("");
+  expect(getProject("e").done).toEqual({ a: true });
+
+  const many = Array.from({ length: MAX_PROJECTS }, (_, i) => ({ id: `n${i}`, plan: SAMPLE_PLAN }));
+  const r = importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: many }));
+  expect(r.ok).toBe(false);
+  expect(r.error).toMatch(/Delete 1/);
+  expect(listProjects()).toHaveLength(1);
+});
+
+import { applyReplan, getChat, mergeReplan, newTaskId, saveChat, undoReplan, withTaskIds } from "./projects";
+
+test("withTaskIds keeps existing ids; new plans still get positional ids", () => {
+  const once = withTaskIds(SAMPLE_PLAN);
+  expect(once.roadmap[0].tasks[0].id).toBe("r-0-0");
+  const moved = { ...once, roadmap: [...once.roadmap].reverse() };
+  expect(withTaskIds(moved).roadmap.flatMap((ph) => ph.tasks.map((t) => t.id))).toEqual(
+    moved.roadmap.flatMap((ph) => ph.tasks.map((t) => t.id))
+  );
+  expect(withTaskIds(once)).toEqual(once);
+});
+
+test("newTaskId is unique within the project", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  const a = newTaskId(p);
+  const b = newTaskId(p);
+  expect(a).toMatch(/^r-x-/);
+  expect(a).not.toBe(b);
+});
+
+test("ticking records doneAt; unticking removes it", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  expect(p.startedAt).toBe(p.createdAt);
+  const ticked = toggleTask(p.id, "r-0-0");
+  expect(Date.parse(ticked.doneAt["r-0-0"])).not.toBeNaN();
+  expect(toggleTask(p.id, "r-0-0").doneAt).toEqual({});
+});
+
+test("re-plan keeps done work, ids, pushed marks and chats; undo restores", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  toggleTask(p.id, "r-0-0");
+  togglePushed(p.id, "r-0-0");
+  togglePushed(p.id, "r-0-1");
+  saveChat(p.id, "r-0-1", [{ role: "user", content: "how?" }]);
+  const before = getProject(p.id);
+
+  const replan = {
+    summary: "s",
+    phases: [{ weeks: "7-14", title: "Rest", goal: "", tasks: [
+      { keep_id: "r-0-1", text: "Simpler collect", how: [], changes: [], done_when: "" },
+      { keep_id: null, text: "Brand new", how: [], changes: [], done_when: "" },
+    ] }],
+    dropped: [],
+  };
+  const merged = mergeReplan(before, replan);
+  expect(merged[0].tasks.map((t) => t.id)).toEqual(["r-0-0"]); // only done tasks of old phases
+  expect(merged[1].tasks[0].id).toBe("r-0-1");
+  expect(merged[1].tasks[1].id).toMatch(/^r-x-/);
+
+  const after = applyReplan(p.id, replan);
+  expect(after.planHistory).toHaveLength(1);
+  expect(buildProgress(after)).toEqual({ completed: 1, total: 3, percent: 33 });
+  expect(after.pushed["r-0-1"]).toBe(true);
+  expect(getChat(after, "r-0-1")).toHaveLength(1);
+
+  const undone = undoReplan(p.id);
+  expect(undone.plan.roadmap).toEqual(before.plan.roadmap);
+  expect(undone.planHistory).toEqual([]);
+});
+
+test("export/import keeps doneAt, startedAt, planHistory and re-plan ids", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  toggleTask(p.id, "r-0-0");
+  updateProject(p.id, { startedAt: "2026-01-05T00:00:00.000Z" });
+  applyReplan(p.id, { phases: [{ weeks: "2", title: "New", tasks: [{ keep_id: null, text: "Fresh" }] }] });
+  const before = getProject(p.id);
+  const backup = exportProjects();
+  window.localStorage.clear();
+  importProjects(backup);
+  const after = getProject(p.id);
+  expect(after.startedAt).toBe("2026-01-05T00:00:00.000Z");
+  expect(after.doneAt).toEqual(before.doneAt);
+  expect(after.planHistory).toHaveLength(1);
+  expect(after.plan.roadmap.flatMap((ph) => ph.tasks.map((t) => t.id))).toEqual(
+    before.plan.roadmap.flatMap((ph) => ph.tasks.map((t) => t.id))
+  );
+});
+
+test("import drops bad doneAt and planHistory entries", () => {
+  const p = { id: "z", plan: SAMPLE_PLAN, done: { a: true }, doneAt: { a: "2026-01-01", b: "2026-01-01", c: "nope" },
+    planHistory: [{ savedAt: "x", roadmap: [] }, ...Array.from({ length: 5 }, () => ({ savedAt: "2026-01-01", roadmap: [{ title: "t", tasks: [{ id: "r", text: "t" }] }] }))] };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [p] }));
+  expect(getProject("z").doneAt).toEqual({ a: "2026-01-01" });
+  expect(getProject("z").planHistory).toHaveLength(3);
+});

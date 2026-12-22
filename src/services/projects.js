@@ -24,28 +24,52 @@ const write = (list) => {
   }
 };
 
-/** Give every checklist item a stable id so progress can be stored by id. */
+const hasId = (task) => task && typeof task.id === "string" && task.id !== "";
+
+/**
+ * Give every checklist item an id so progress (done, pushed, chats) can be
+ * stored by id. An existing id is kept, so a re-planned roadmap keeps its
+ * ticks; only tasks without one get a positional id (l-s-t / r-p-t).
+ */
 export const withTaskIds = (plan) => ({
   ...plan,
   skill_gap: (plan.skill_gap || []).map((skill, s) => ({
     ...skill,
-    learning_tasks: (skill.learning_tasks || []).map((task, t) => ({ ...task, id: `l-${s}-${t}` })),
+    learning_tasks: (skill.learning_tasks || []).map((task, t) => (hasId(task) ? task : { ...task, id: `l-${s}-${t}` })),
   })),
   roadmap: (plan.roadmap || []).map((phase, p) => ({
     ...phase,
-    tasks: (phase.tasks || []).map((task, t) =>
-      typeof task === "string" ? { id: `r-${p}-${t}`, text: task } : { ...task, id: `r-${p}-${t}` }
-    ),
+    tasks: (phase.tasks || []).map((task, t) => {
+      if (typeof task === "string") return { id: `r-${p}-${t}`, text: task };
+      return hasId(task) ? task : { ...task, id: `r-${p}-${t}` };
+    }),
   })),
 });
+
+let idCounter = 0;
+/** An id for a task created after the plan (e.g. by a re-plan), unique within the project. */
+export const newTaskId = (project) => {
+  const taken = new Set([...roadmapTaskIds(project), ...learningTaskIds(project)]);
+  let id;
+  do {
+    idCounter += 1;
+    id = `r-x-${Date.now().toString(36)}-${idCounter}`;
+  } while (taken.has(id));
+  return id;
+};
+
+/** When the student started (or plans to start) the project. */
+export const projectStart = (project) => project.startedAt || project.createdAt;
 
 export const listProjects = () => read();
 export const getProject = (id) => read().find((p) => p.id === id) || null;
 
 export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model, durationWeeks, language }) => {
+  const createdAt = new Date().toISOString();
   const project = {
     id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    createdAt: new Date().toISOString(),
+    createdAt,
+    startedAt: createdAt, // the student can move it (e.g. to the semester start)
     title: title || "My project",
     ideaMarkdown: ideaMarkdown || "",
     sourceResultId: sourceResultId || null,
@@ -54,11 +78,13 @@ export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model
     language: language || "english",
     plan: withTaskIds(plan),
     done: {},            // { taskId: true }
+    doneAt: {},          // { taskId: ISO date } - when it was ticked (unknown for old projects)
     stage: "learn",      // "learn" -> "build"
     skippedLearning: false,
     chats: {},           // { threadId: [{ role, content }] } - mentor chatbot
     pushed: {},          // { taskId: true } - the student pushed this task to GitHub
     repoUrl: "",         // the student's GitHub repository, optional
+    planHistory: [],     // [{ savedAt, roadmap }] - roadmaps before a re-plan, newest last
   };
   const list = [project, ...read()].slice(0, MAX_PROJECTS);
   let saved = write(list);
@@ -83,9 +109,25 @@ export const toggleTask = (id, taskId) => {
   const project = getProject(id);
   if (!project) return null;
   const done = { ...project.done };
-  if (done[taskId]) delete done[taskId];
-  else done[taskId] = true;
-  return updateProject(id, { done });
+  const doneAt = { ...(project.doneAt || {}) };
+  if (done[taskId]) {
+    delete done[taskId];
+    delete doneAt[taskId];
+  } else {
+    done[taskId] = true;
+    doneAt[taskId] = new Date().toISOString();
+  }
+  return updateProject(id, { done, doneAt });
+};
+
+/** "I already know these": tick every learning task and open the build stage.
+ *  No doneAt for them: they were known before, not finished now, so the weekly report leaves them out. */
+export const skipLearning = (id) => {
+  const project = getProject(id);
+  if (!project) return null;
+  const done = { ...project.done };
+  learningTaskIds(project).forEach((taskId) => { done[taskId] = true; });
+  return updateProject(id, { done, skippedLearning: true, stage: "build" });
 };
 
 /** Weeks the project was planned for (older projects were always 14). */
@@ -125,8 +167,57 @@ export const togglePushed = (id, taskId) => {
 export const pushedProgress = (project) => progress(roadmapTaskIds(project), project.pushed || {});
 
 /** Tasks marked done that are not on GitHub yet. */
-export const unpushedDoneCount = (project) =>
-  roadmapTaskIds(project).filter((t) => project.done[t] && !(project.pushed || {})[t]).length;
+export const unpushedDoneTasks = (project) =>
+  (project.plan.roadmap || [])
+    .flatMap((ph) => ph.tasks)
+    .filter((t) => project.done[t.id] && !(project.pushed || {})[t.id]);
+
+export const unpushedDoneCount = (project) => unpushedDoneTasks(project).length;
+
+// ---- re-plan ----
+const MAX_HISTORY = 3;
+
+/**
+ * The roadmap after a re-plan (pure):
+ * 1. old phases that have done tasks stay, with only their done tasks;
+ * 2. the new phases follow;
+ * kept tasks reuse their old id (so pushed marks and chats stay attached),
+ * new tasks get a fresh id.
+ */
+export const mergeReplan = (project, replan) => {
+  const done = project.done || {};
+  const finished = (project.plan.roadmap || [])
+    .map((ph) => ({ ...ph, tasks: ph.tasks.filter((t) => done[t.id]) }))
+    .filter((ph) => ph.tasks.length > 0);
+  const added = replan.phases.map((ph) => ({
+    weeks: ph.weeks || "",
+    title: ph.title,
+    goal: ph.goal || "",
+    deliverable: ph.deliverable || "",
+    tasks: ph.tasks.map(({ keep_id: keepId, ...task }) => ({
+      ...task,
+      id: keepId || newTaskId(project),
+    })),
+  }));
+  return [...finished, ...added];
+};
+
+/** Apply a re-plan, saving the old roadmap so it can be undone. */
+export const applyReplan = (id, replan) => {
+  const project = getProject(id);
+  if (!project) return null;
+  const planHistory = [...(project.planHistory || []), { savedAt: new Date().toISOString(), roadmap: project.plan.roadmap }].slice(-MAX_HISTORY);
+  return updateProject(id, { plan: { ...project.plan, roadmap: mergeReplan(project, replan) }, planHistory });
+};
+
+/** Put back the roadmap from before the latest re-plan. */
+export const undoReplan = (id) => {
+  const project = getProject(id);
+  if (!project || !(project.planHistory || []).length) return project;
+  const history = project.planHistory.slice(0, -1);
+  const { roadmap } = project.planHistory[project.planHistory.length - 1];
+  return updateProject(id, { plan: { ...project.plan, roadmap }, planHistory: history });
+};
 
 export const deleteProject = (id) => write(read().filter((p) => p.id !== id));
 
@@ -151,3 +242,134 @@ export const buildProgress = (project) => progress(roadmapTaskIds(project), proj
 /** The project tracker unlocks once the skill gap is filled (or skipped). */
 export const isBuildUnlocked = (project) =>
   project.skippedLearning || learningProgress(project).percent === 100;
+
+// ------------------------------------------------------------ backup file
+// Progress lives only in this browser, so students can download it as a JSON
+// file and load it back (after clearing the browser or on another laptop).
+const EXPORT_FORMAT = "fyg.projects";
+const EXPORT_VERSION = 1;
+
+/** Every saved project as a JSON backup file's text. */
+export const exportProjects = () =>
+  JSON.stringify(
+    { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: new Date().toISOString(), projects: read() },
+    null,
+    2
+  );
+
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const isDate = (v) => typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v));
+const MAX_PLAN_HISTORY = 3;
+
+/** Only real roadmaps: phases with a title and tasks that each have an id and text. */
+const cleanRoadmap = (roadmap) => {
+  if (!Array.isArray(roadmap)) return null;
+  const phases = roadmap.slice(0, 30).filter((ph) => isObject(ph) && Array.isArray(ph.tasks)).map((ph) => ({
+    weeks: typeof ph.weeks === "string" ? ph.weeks.slice(0, 20) : "",
+    title: typeof ph.title === "string" ? ph.title.slice(0, 100) : "",
+    goal: typeof ph.goal === "string" ? ph.goal.slice(0, 300) : "",
+    deliverable: typeof ph.deliverable === "string" ? ph.deliverable.slice(0, 200) : "",
+    tasks: ph.tasks.slice(0, 20).filter((t) => isObject(t) && hasId(t) && typeof t.text === "string").map((t) => ({
+      id: t.id.slice(0, 60),
+      text: t.text.slice(0, 240),
+      how: Array.isArray(t.how) ? t.how.filter((x) => typeof x === "string").slice(0, 5) : [],
+      changes: Array.isArray(t.changes) ? t.changes.filter((x) => typeof x === "string").slice(0, 3) : [],
+      done_when: typeof t.done_when === "string" ? t.done_when.slice(0, 240) : "",
+    })),
+  }));
+  return phases.length ? phases : null;
+};
+
+const cleanPlanHistory = (v) =>
+  (Array.isArray(v) ? v : [])
+    .filter((h) => isObject(h) && isDate(h.savedAt))
+    .map((h) => ({ savedAt: h.savedAt, roadmap: cleanRoadmap(h.roadmap) }))
+    .filter((h) => h.roadmap)
+    .slice(-MAX_PLAN_HISTORY);
+
+const cleanDoneAt = (v, done) =>
+  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, d]) => done[k] && isDate(d))) : {};
+const trueKeys = (v) =>
+  isObject(v) ? Object.fromEntries(Object.keys(v).filter((k) => v[k] === true).map((k) => [k, true])) : {};
+const chatsOf = (v) =>
+  isObject(v)
+    ? Object.fromEntries(
+        Object.entries(v)
+          .filter(([, msgs]) => Array.isArray(msgs))
+          .map(([thread, msgs]) => [
+            thread,
+            msgs
+              .filter((m) => isObject(m) && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+              .map(({ role, content }) => ({ role, content }))
+              .slice(-MAX_CHAT_MESSAGES),
+          ])
+      )
+    : {};
+
+/** One project from a backup file, with only known fields of the right type; null if unusable. */
+const cleanProject = (p) => {
+  if (!isObject(p) || typeof p.id !== "string" || !p.id || !isObject(p.plan)) return null;
+  if (!Array.isArray(p.plan.skill_gap) || !Array.isArray(p.plan.roadmap)) return null;
+  const str = (v, fallback = "") => (typeof v === "string" ? v : fallback);
+  const weeks = Number(p.durationWeeks);
+  const done = trueKeys(p.done);
+  const plan = withTaskIds(p.plan);
+  const createdAt = isDate(p.createdAt) ? p.createdAt : new Date().toISOString();
+  return {
+    id: p.id,
+    createdAt,
+    startedAt: isDate(p.startedAt) ? p.startedAt : createdAt,
+    ...(typeof p.updatedAt === "string" ? { updatedAt: p.updatedAt } : {}),
+    title: str(p.title, "My project") || "My project",
+    ideaMarkdown: str(p.ideaMarkdown),
+    sourceResultId: typeof p.sourceResultId === "string" ? p.sourceResultId : null,
+    model: str(p.model),
+    durationWeeks: Number.isInteger(weeks) && weeks >= 2 && weeks <= 52 ? weeks : DEFAULT_WEEKS,
+    language: ["english", "hindi", "hinglish"].includes(p.language) ? p.language : "english",
+    plan,
+    done,
+    doneAt: cleanDoneAt(p.doneAt, done),
+    stage: p.stage === "build" ? "build" : "learn",
+    skippedLearning: p.skippedLearning === true,
+    chats: chatsOf(p.chats),
+    pushed: trueKeys(p.pushed),
+    // shown as a link, so only accept a GitHub address (no javascript: URLs)
+    repoUrl: /^https:\/\/github\.com\//.test(str(p.repoUrl)) ? p.repoUrl : "",
+    planHistory: cleanPlanHistory(p.planHistory),
+  };
+};
+
+/**
+ * Load a backup file's text. Projects with the same id are replaced by the
+ * file's copy; others are added. Returns { ok: true, imported, replaced }
+ * or { ok: false, error } - nothing is changed on error.
+ */
+export const importProjects = (text) => {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "This file is not a valid backup (it is not JSON)." };
+  }
+  if (!isObject(data) || data.format !== EXPORT_FORMAT || !Array.isArray(data.projects)) {
+    return { ok: false, error: "This file is not a project backup from this app." };
+  }
+  if (data.version > EXPORT_VERSION) {
+    return { ok: false, error: "This backup was made by a newer version of the app. Please update and try again." };
+  }
+  const incoming = data.projects.map(cleanProject).filter(Boolean);
+  if (incoming.length === 0) return { ok: false, error: "No projects were found in this file." };
+
+  const ids = new Set(incoming.map((p) => p.id));
+  const existing = read();
+  const kept = existing.filter((p) => !ids.has(p.id));
+  const merged = [...incoming, ...kept];
+  if (merged.length > MAX_PROJECTS) {
+    return {
+      ok: false,
+      error: `You can keep at most ${MAX_PROJECTS} projects. Delete ${merged.length - MAX_PROJECTS} before importing this file.`,
+    };
+  }
+  if (!write(merged)) return { ok: false, error: "Not enough browser storage to import this file." };
+  return { ok: true, imported: incoming.length, replaced: existing.length - kept.length };
+};
