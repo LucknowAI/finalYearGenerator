@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import ProjectPage from "./ProjectPage";
-import { createProject } from "../services/projects";
+import { createProject, getProject, learningProgress, updateProject } from "../services/projects";
 
 const PLAN = {
   summary: "Build a crop disease detector.",
@@ -55,23 +55,52 @@ test("learn first: skill gap todo list, then the tracker unlocks", () => {
   fireEvent.click(screen.getByLabelText("Fine-tune ResNet"));
   expect(screen.getByText(/skill gap filled/i)).toBeInTheDocument();
 
-  // Stage 2: architecture + tracker
-  fireEvent.click(screen.getByRole("button", { name: /go to project tracker/i }));
+  // Stage 2: one screen at a time
+  fireEvent.click(screen.getByRole("button", { name: /start building/i }));
   expect(screen.getByText(/project architecture/i)).toBeInTheDocument();
   expect(screen.getByText("Model service")).toBeInTheDocument();
-  expect(screen.getByText("Upload image")).toBeInTheDocument();
+  expect(screen.queryByText("Upload image")).not.toBeInTheDocument();
 
+  fireEvent.click(screen.getByRole("button", { name: "Next: Data flow" }));
+  expect(screen.getByText("Upload image")).toBeInTheDocument();
+  expect(screen.queryByText("Model service")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Next: Folders" }));
+  expect(screen.getByRole("heading", { name: /suggested folder structure/i })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Next: Datasets" }));
+  expect(screen.getByRole("link", { name: /plantvillage/i })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  expect(screen.getByText("app/")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Tracker" }));
+  expect(screen.queryByRole("button", { name: /^next/i })).not.toBeInTheDocument();
   const tracker = screen.getByRole("progressbar", { name: /project progress/i });
   expect(tracker).toHaveAttribute("aria-valuenow", "0");
   fireEvent.click(screen.getByLabelText("Train model"));
   expect(tracker).toHaveAttribute("aria-valuenow", "50");
+
+  // From the tracker, the stepper jumps straight back to an earlier screen.
+  fireEvent.click(screen.getByRole("button", { name: "Datasets" }));
+  expect(screen.getByRole("link", { name: /plantvillage/i })).toBeInTheDocument();
 });
 
 test("student can skip learning", () => {
   const p = createProject({ title: "Crop Doctor", plan: PLAN });
   renderProject(p.id);
   fireEvent.click(screen.getByRole("button", { name: /skip/i }));
-  expect(screen.getByText(/14-week project tracker/i)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /project architecture/i })).toBeInTheDocument();
+  // Skipping counts every learning task as done.
+  const saved = getProject(p.id);
+  expect(learningProgress(saved).percent).toBe(100);
+  expect(saved.doneAt).toEqual({});
+});
+
+test("reopens the last screen and leaves out screens the plan has no data for", () => {
+  const plan = { ...PLAN, architecture: { ...PLAN.architecture, folder_structure: "", datasets: [] } };
+  const p = createProject({ title: "Crop Doctor", plan });
+  updateProject(p.id, { skippedLearning: true, stage: "build", buildStep: "flow" });
+  renderProject(p.id);
+  expect(screen.getByRole("button", { name: "Data flow" })).toHaveAttribute("aria-current", "step");
+  expect(screen.getByRole("button", { name: "Next: Research" })).toBeInTheDocument();
 });
 
 test("progress survives a reload", () => {
@@ -107,7 +136,10 @@ const BRIEF_PLAN = {
   }],
 };
 
-const openTracker = () => fireEvent.click(screen.getByRole("button", { name: /skip/i }));
+const openTracker = () => {
+  fireEvent.click(screen.getByRole("button", { name: /skip/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Tracker" }));
+};
 
 test("tracker uses the chosen duration and shows each task's brief", () => {
   const p = createProject({ title: "Crop Doctor", plan: BRIEF_PLAN, durationWeeks: 6 });
