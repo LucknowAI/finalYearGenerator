@@ -128,6 +128,10 @@ const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 export const requestReplan = (payload) =>
   requestField(API_ENDPOINTS.PROJECT_REPLAN, payload, "replan", (v) => isObj(v) && Array.isArray(v.phases) && v.phases.length > 0);
 
+/** Actors and use cases for the use-case diagram: { ok, use_cases } or { ok: false, error }. */
+export const requestUseCases = (payload) =>
+  requestField(API_ENDPOINTS.USE_CASES, payload, "use_cases", (v) => isObj(v) && Array.isArray(v.actors) && Array.isArray(v.use_cases));
+
 /** Turn raw provider errors into something a student can act on. */
 export const friendlyError = (raw) => {
   const message = raw ? String(raw) : "";

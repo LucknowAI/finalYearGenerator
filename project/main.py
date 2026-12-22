@@ -15,6 +15,7 @@ from prompt_builder import build_prompt, load_template
 from plan_builder import build_plan_prompt, load_plan_template, parse_plan
 from chat_builder import build_chat_messages
 from replan_builder import build_replan_prompt, load_replan_template, parse_replan
+from usecase_builder import build_usecase_prompt, load_usecase_template, parse_use_cases
 
 # Load environment variables
 load_dotenv()
@@ -26,6 +27,7 @@ logger = logging.getLogger("fyg")
 prompt_template = load_template()
 plan_template = load_plan_template()
 replan_template = load_replan_template()
+usecase_template = load_usecase_template()
 
 # The only model the app uses. Clients cannot pick another one: any
 # model_name they send is ignored. Change it in .env (server-side) when a
@@ -146,6 +148,15 @@ class ReplanRequest(BaseModel):
 
 
 TaskLine = Annotated[str, Field(max_length=240)]
+
+
+class UseCaseRequest(BaseModel):
+    """The plan's architecture only - no profile or student data."""
+    api_key: str
+    idea_title: str = Short(200)
+    overview: str = Short(1000)
+    components: List[Annotated[str, Field(max_length=160)]] = Field([], max_length=12)
+    data_flow: List[Annotated[str, Field(max_length=240)]] = Field([], max_length=12)
 
 
 port = int(os.getenv("PORT", "5000"))
@@ -352,6 +363,25 @@ def project_chat(data: ChatRequest, request: Request):
     if not reply:
         return error_response(502, EMPTY_REPLY)
     return {"success": True, "reply": reply, "model": model_name}
+
+
+@app.post("/use-cases")
+def use_cases(data: UseCaseRequest):
+    """Actors and use cases for the report's use-case diagram."""
+    model_name = DEFAULT_MODEL
+    logger.info("Use-case request: components=%s steps=%s", len(data.components), len(data.data_flow))
+    if not data.api_key or not data.api_key.strip():
+        return error_response(400, "API key is required")
+
+    from scripts.gemini_agent import UnifiedLLMModel
+
+    user_model = UnifiedLLMModel(model_name=model_name, api_key=data.api_key.strip())
+    result = generate_json(user_model, build_usecase_prompt(data, usecase_template), parse_use_cases, "use-cases")
+    if isinstance(result, JSONResponse):
+        return result
+    if result is None:
+        return error_response(502, "The AI could not build the use-case diagram. Please try again.")
+    return {"success": True, "use_cases": result, "model": model_name}
 
 
 # Mount static files (React build) if they exist

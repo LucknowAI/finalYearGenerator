@@ -100,7 +100,7 @@ test("reopens the last screen and leaves out screens the plan has no data for", 
   updateProject(p.id, { skippedLearning: true, stage: "build", buildStep: "flow" });
   renderProject(p.id);
   expect(screen.getByRole("button", { name: "Data flow" })).toHaveAttribute("aria-current", "step");
-  expect(screen.getByRole("button", { name: "Next: Research" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Next: Diagrams" })).toBeInTheDocument();
 });
 
 test("progress survives a reload", () => {

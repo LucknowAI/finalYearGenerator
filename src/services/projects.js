@@ -85,6 +85,7 @@ export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model
     pushed: {},          // { taskId: true } - the student pushed this task to GitHub
     repoUrl: "",         // the student's GitHub repository, optional
     planHistory: [],     // [{ savedAt, roadmap }] - roadmaps before a re-plan, newest last
+    useCases: null,      // { createdAt, actors, use_cases, links } for the use-case diagram
   };
   const list = [project, ...read()].slice(0, MAX_PROJECTS);
   let saved = write(list);
@@ -287,6 +288,43 @@ const cleanPlanHistory = (v) =>
     .filter((h) => h.roadmap)
     .slice(-MAX_PLAN_HISTORY);
 
+/** Same rules as project/usecase_builder.py: well-formed ids, no duplicates, consistent links. */
+export const cleanUseCases = (v) => {
+  if (!isObject(v)) return null;
+  const key = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const noUrls = (t) => t.replace(/https?:\/\/\S+|www\.\S+/gi, "").replace(/\s+/g, " ").trim();
+  const pick = (list, idRe, max, extra) => {
+    const ids = new Set();
+    const names = new Set();
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach((x) => {
+      if (!isObject(x) || out.length >= max || typeof x.id !== "string" || !idRe.test(x.id) || typeof x.name !== "string") return;
+      const name = noUrls(x.name).slice(0, 50);
+      if (!name || ids.has(x.id) || names.has(key(name))) return;
+      ids.add(x.id);
+      names.add(key(name));
+      out.push({ id: x.id, name, ...extra(x) });
+    });
+    return out;
+  };
+  const actors = pick(v.actors, /^a[0-9]{1,2}$/, 4, (a) => ({ kind: a.kind === "secondary" ? "secondary" : "primary" }));
+  const useCases = pick(v.use_cases, /^u[0-9]{1,2}$/, 10, () => ({}));
+  if (!actors.length || !useCases.length) return null;
+  const aIds = new Set(actors.map((a) => a.id));
+  const uIds = new Set(useCases.map((u) => u.id));
+  const seen = new Set();
+  const links = (Array.isArray(v.links) ? v.links : []).filter((l) => {
+    if (!isObject(l) || !aIds.has(l.actor) || !uIds.has(l.use_case) || seen.has(`${l.actor}|${l.use_case}`)) return false;
+    seen.add(`${l.actor}|${l.use_case}`);
+    return true;
+  }).map((l) => ({ actor: l.actor, use_case: l.use_case }));
+  const primary = (actors.find((a) => a.kind === "primary") || actors[0]).id;
+  useCases.forEach((u) => {
+    if (!links.some((l) => l.use_case === u.id)) links.push({ actor: primary, use_case: u.id });
+  });
+  return { createdAt: isDate(v.createdAt) ? v.createdAt : new Date().toISOString(), actors, use_cases: useCases, links };
+};
+
 const cleanDoneAt = (v, done) =>
   isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, d]) => done[k] && isDate(d))) : {};
 const trueKeys = (v) =>
@@ -336,6 +374,7 @@ const cleanProject = (p) => {
     // shown as a link, so only accept a GitHub address (no javascript: URLs)
     repoUrl: /^https:\/\/github\.com\//.test(str(p.repoUrl)) ? p.repoUrl : "",
     planHistory: cleanPlanHistory(p.planHistory),
+    useCases: cleanUseCases(p.useCases),
   };
 };
 

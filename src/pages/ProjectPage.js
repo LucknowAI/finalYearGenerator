@@ -1,11 +1,11 @@
-import React, { useCallback, useState } from "react";
+import React, { Suspense, lazy, useCallback, useState } from "react";
 import GitHubRepoBox from "../components/project/GitHubRepoBox";
 import { Link, useParams } from "react-router-dom";
 import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
   LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper,
-  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
+  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuNetwork, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
 } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
 import ReplanDialog from "../components/project/ReplanDialog";
@@ -20,6 +20,9 @@ import {
 } from "../services/projects";
 import { primaryBtn, secondaryBtn } from "./ResultPage";
 import "./ResultPage.css";
+
+// Loaded only when its screen opens, so mermaid stays out of the main bundle.
+const DiagramsPanel = lazy(() => import("../components/project/DiagramsPanel"));
 
 const STATUS_STYLE = {
   new: { label: "New to you", className: "bg-accent/10 text-accent" },
@@ -689,6 +692,15 @@ const ProjectPage = () => {
     },
     architecture.datasets.length > 0 && {
       id: "datasets", label: "Datasets", icon: LuDatabase, content: <Datasets datasets={architecture.datasets} />,
+    },
+    {
+      id: "diagrams", label: "Diagrams", icon: LuNetwork, content: (
+        <Screen icon={LuNetwork} title="Diagrams for your report" intro="Built from your plan, ready for Word and slides.">
+          <Suspense fallback={<p aria-live="polite" className="text-sm text-muted-foreground">Loading diagrams…</p>}>
+            <DiagramsPanel project={project} onProjectChange={(updated) => updated && setProject(updated)} />
+          </Suspense>
+        </Screen>
+      ),
     },
     { id: "research", label: "Research", icon: LuSearch, content: research },
     {

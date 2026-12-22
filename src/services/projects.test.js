@@ -228,3 +228,17 @@ test("import drops bad doneAt and planHistory entries", () => {
   expect(getProject("z").doneAt).toEqual({ a: "2026-01-01" });
   expect(getProject("z").planHistory).toHaveLength(3);
 });
+
+test("useCases are sanitized on import", () => {
+  const p = { id: "u", plan: SAMPLE_PLAN, useCases: {
+    actors: [{ id: "a1", name: "Farmer" }, { id: "evil", name: "X" }, { id: "a2", name: "FARMER" }],
+    use_cases: [{ id: "u1", name: "Upload http://x.y image" }, { id: "u2", name: 5 }],
+    links: [{ actor: "a9", use_case: "u1" }],
+  } };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [p, { ...p, id: "v", useCases: { actors: [], use_cases: [] } }] }));
+  const uc = getProject("u").useCases;
+  expect(uc.actors.map((a) => a.id)).toEqual(["a1"]);
+  expect(uc.use_cases).toEqual([{ id: "u1", name: "Upload image" }]);
+  expect(uc.links).toEqual([{ actor: "a1", use_case: "u1" }]);
+  expect(getProject("v").useCases).toBeNull();
+});
