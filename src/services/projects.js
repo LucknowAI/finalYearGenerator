@@ -107,6 +107,16 @@ export const toggleTask = (id, taskId) => {
   return updateProject(id, { done, doneAt });
 };
 
+/** "I already know these": tick every learning task and open the build stage.
+ *  No doneAt for them: they were known before, not finished now, so the weekly report leaves them out. */
+export const skipLearning = (id) => {
+  const project = getProject(id);
+  if (!project) return null;
+  const done = { ...project.done };
+  learningTaskIds(project).forEach((taskId) => { done[taskId] = true; });
+  return updateProject(id, { done, skippedLearning: true, stage: "build" });
+};
+
 /** Weeks the project was planned for (older projects were always 14). */
 export const projectWeeks = (project) => (project && project.durationWeeks) || DEFAULT_WEEKS;
 
