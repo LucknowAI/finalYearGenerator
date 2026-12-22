@@ -128,6 +128,15 @@ const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 export const requestReplan = (payload) =>
   requestField(API_ENDPOINTS.PROJECT_REPLAN, payload, "replan", (v) => isObj(v) && Array.isArray(v.phases) && v.phases.length > 0);
 
+/** One examiner turn: { ok, turn: { evaluation, next, summary } } or { ok: false, error }. */
+export const requestVivaTurn = async (payload) => {
+  const r = await post(API_ENDPOINTS.PROJECT_VIVA, payload);
+  if (!r.ok) return r;
+  const { evaluation = null, next = null, summary = null } = r.body;
+  if (!next && !summary) return { ok: false, error: friendlyError("") };
+  return { ok: true, turn: { evaluation, next, summary } };
+};
+
 /** Actors and use cases for the use-case diagram: { ok, use_cases } or { ok: false, error }. */
 export const requestUseCases = (payload) =>
   requestField(API_ENDPOINTS.USE_CASES, payload, "use_cases", (v) => isObj(v) && Array.isArray(v.actors) && Array.isArray(v.use_cases));

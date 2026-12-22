@@ -103,6 +103,13 @@ test("reopens the last screen and leaves out screens the plan has no data for", 
   expect(screen.getByRole("button", { name: "Next: Diagrams" })).toBeInTheDocument();
 });
 
+test("a ?focus= link opens the tracker on that task", async () => {
+  const p = createProject({ title: "Crop Doctor", plan: PLAN });
+  updateProject(p.id, { skippedLearning: true, stage: "build", buildStep: "folders" });
+  renderProject(`${p.id}?focus=r-0-1`);
+  await waitFor(() => expect(screen.getByLabelText("Write report")).toHaveFocus());
+});
+
 test("progress survives a reload", () => {
   const p = createProject({ title: "Crop Doctor", plan: PLAN });
   const { unmount } = renderProject(p.id);

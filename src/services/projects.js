@@ -1,5 +1,6 @@
 // "Started" projects: the chosen idea, its plan, and the student's progress.
 // Saved in this browser only. The API key is never saved.
+import { cleanVivas, MAX_VIVAS } from "./viva";
 
 const PROJECTS_KEY = "fyg.projects";
 const DEFAULT_WEEKS = 14;
@@ -85,6 +86,7 @@ export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model
     pushed: {},          // { taskId: true } - the student pushed this task to GitHub
     repoUrl: "",         // the student's GitHub repository, optional
     planHistory: [],     // [{ savedAt, roadmap }] - roadmaps before a re-plan, newest last
+    vivas: [],           // practice viva sessions, newest last (see viva.js)
     useCases: null,      // { createdAt, actors, use_cases, links } for the use-case diagram
   };
   const list = [project, ...read()].slice(0, MAX_PROJECTS);
@@ -174,6 +176,14 @@ export const unpushedDoneTasks = (project) =>
     .filter((t) => project.done[t.id] && !(project.pushed || {})[t.id]);
 
 export const unpushedDoneCount = (project) => unpushedDoneTasks(project).length;
+
+/** Insert or replace a viva session (by id), keeping the newest MAX_VIVAS. */
+export const saveViva = (id, session) => {
+  const project = getProject(id);
+  if (!project) return null;
+  const others = (project.vivas || []).filter((v) => v.id !== session.id);
+  return updateProject(id, { vivas: [...others, session].slice(-MAX_VIVAS) });
+};
 
 // ---- re-plan ----
 const MAX_HISTORY = 3;
@@ -374,6 +384,7 @@ const cleanProject = (p) => {
     // shown as a link, so only accept a GitHub address (no javascript: URLs)
     repoUrl: /^https:\/\/github\.com\//.test(str(p.repoUrl)) ? p.repoUrl : "",
     planHistory: cleanPlanHistory(p.planHistory),
+    vivas: cleanVivas(p.vivas),
     useCases: cleanUseCases(p.useCases),
   };
 };

@@ -16,6 +16,7 @@ from plan_builder import build_plan_prompt, load_plan_template, parse_plan
 from chat_builder import build_chat_messages
 from replan_builder import build_replan_prompt, load_replan_template, parse_replan
 from usecase_builder import build_usecase_prompt, load_usecase_template, parse_use_cases
+from viva_builder import build_viva_prompt, known_id_set, load_viva_template, parse_viva
 
 # Load environment variables
 load_dotenv()
@@ -27,6 +28,7 @@ logger = logging.getLogger("fyg")
 prompt_template = load_template()
 plan_template = load_plan_template()
 replan_template = load_replan_template()
+viva_template = load_viva_template()
 usecase_template = load_usecase_template()
 
 # The only model the app uses. Clients cannot pick another one: any
@@ -148,6 +150,31 @@ class ReplanRequest(BaseModel):
 
 
 TaskLine = Annotated[str, Field(max_length=240)]
+
+
+class VivaTurn(BaseModel):
+    question: str = Field(..., max_length=600)
+    topic: str = Short(40)
+    answer: str = Short(2000)
+    score: Optional[int] = Field(None, ge=0, le=10)
+
+
+class VivaRequest(BaseModel):
+    """One examiner turn. Project facts only - no profile data."""
+    api_key: str
+    language: Literal["english", "hindi", "hinglish"] = "english"
+    review_type: Literal["review1", "review2", "review3", "final"] = "review2"
+    style: Literal["friendly", "strict"] = "friendly"
+    total_questions: int = Field(5, ge=3, le=10)
+    project_title: str = Short(200)
+    project_summary: str = Short(2000)
+    tech_stack: str = Short(1000)
+    architecture: str = Short(4000)
+    done_tasks: List[TaskLine] = Field([], max_length=60)
+    pending_tasks: List[TaskLine] = Field([], max_length=60)
+    known_ids: List[Annotated[str, Field(max_length=200)]] = Field([], max_length=120)
+    focus_topics: List[Annotated[str, Field(max_length=200)]] = Field([], max_length=5)
+    history: List[VivaTurn] = Field([], max_length=10)
 
 
 class UseCaseRequest(BaseModel):
@@ -363,6 +390,32 @@ def project_chat(data: ChatRequest, request: Request):
     if not reply:
         return error_response(502, EMPTY_REPLY)
     return {"success": True, "reply": reply, "model": model_name}
+
+
+@app.post("/project-viva")
+def project_viva(data: VivaRequest):
+    """Mock examiner: evaluates the latest answer and asks the next question (or sums up)."""
+    model_name = DEFAULT_MODEL
+    asked = min(len(data.history), data.total_questions)
+    logger.info("Viva turn: review=%s style=%s turn=%s/%s", data.review_type, data.style, asked, data.total_questions)
+    if not data.api_key or not data.api_key.strip():
+        return error_response(400, "API key is required")
+
+    from scripts.gemini_agent import UnifiedLLMModel
+
+    user_model = UnifiedLLMModel(model_name=model_name, api_key=data.api_key.strip())
+    known = known_id_set(data.known_ids)
+    turn = generate_json(
+        user_model,
+        build_viva_prompt(data, viva_template),
+        lambda text: parse_viva(text, asked, data.total_questions, known),
+        "project-viva",
+    )
+    if isinstance(turn, JSONResponse):
+        return turn
+    if turn is None:
+        return error_response(502, "The examiner did not answer properly. Please try again.")
+    return {"success": True, **turn, "model": model_name}
 
 
 @app.post("/use-cases")

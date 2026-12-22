@@ -1,6 +1,6 @@
-import React, { Suspense, lazy, useCallback, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import GitHubRepoBox from "../components/project/GitHubRepoBox";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
@@ -637,11 +637,32 @@ const StageTab = ({ stage, onSelect, value, number, label, progress, locked }) =
 };
 
 
+/** ?focus=<taskId> (from viva "things to revise"): open the right stage and scroll to the task. */
+const useFocusTask = (project, setProject) => {
+  const [params] = useSearchParams();
+  const focus = params.get("focus");
+  useEffect(() => {
+    if (!focus || !project) return;
+    const stage = focus.startsWith("l-") ? "learn" : "build";
+    if (stage === "build" && !isBuildUnlocked(project)) return;
+    setProject(updateProject(project.id, stage === "build" ? { stage, buildStep: "tracker" } : { stage }));
+    const t = setTimeout(() => {
+      const el = document.getElementById(focus);
+      if (el) {
+        if (el.scrollIntoView) el.scrollIntoView({ block: "center" });
+        el.focus();
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
+};
+
 const ProjectPage = () => {
   const { id } = useParams();
   const [project, setProject] = useState(() => getProject(id));
   const [chatThread, setChatThread] = useState(null); // null = chat closed
   const closeChat = useCallback(() => setChatThread(null), []);
+  useFocusTask(project, setProject);
 
   if (!project) {
     return (
@@ -741,6 +762,11 @@ const ProjectPage = () => {
           <LuClock aria-hidden="true" className="h-4 w-4" />
           Planned for {projectWeeks(project)} weeks
         </p>
+        <nav aria-label="Project tools" className="no-print mt-4 flex flex-wrap gap-2">
+          <Link to={`/project/${project.id}/viva`} className={secondaryBtn}>
+            <LuGraduationCap aria-hidden="true" className="h-4 w-4" /> Practice viva
+          </Link>
+        </nav>
       </div>
 
       <div className="mb-8 flex flex-col gap-3 sm:flex-row" role="group" aria-label="Project stages">
