@@ -90,6 +90,10 @@ SINGLE_IDEA_FORMAT = """Recommend exactly ONE project, in this Markdown format:
 # Project Recommendation
 
 ## 1. Project Title
+(the title alone on one line, then these three lines:)
+**Difficulty:** <Easy / Medium / Hard>
+**In one line:** <a one-sentence pitch, at most 20 words>
+**Key tech:** <3-6 main technologies, comma-separated>
 ## 2. Why This Fits You
 (3-5 bullets, each tied to a specific detail from the student profile)
 ## 3. Executive Summary
@@ -119,6 +123,8 @@ Then, for each option N from 1 to 3:
 
 ## Option N: <Project Title>
 **Difficulty:** <Easy / Medium / Hard>
+**In one line:** <a one-sentence pitch, at most 20 words>
+**Key tech:** <3-6 main technologies, comma-separated>
 ### Why This Fits You
 (3 bullets, each tied to a specific detail from the student profile)
 ### Problem & Solution
@@ -133,7 +139,8 @@ Then, for each option N from 1 to 3:
 After the three options:
 
 ## My Recommendation
-(which option best suits this student, and why, in 3-4 sentences)"""
+**Best pick:** Option <N>
+(then why it best suits this student, in 3-4 sentences)"""
 
 
 def _clean(value: Any) -> str:
