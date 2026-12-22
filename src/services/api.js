@@ -15,6 +15,8 @@ export const API_ENDPOINTS = {
   PROCESS_FORM: `${API_BASE_URL}/process-form`,
   PROJECT_PLAN: `${API_BASE_URL}/project-plan`,
   PROJECT_CHAT: `${API_BASE_URL}/project-chat`,
+  PROJECT_REPLAN: `${API_BASE_URL}/project-replan`,
+  USE_CASES: `${API_BASE_URL}/use-cases`,
   HEALTH: `${API_BASE_URL}/health`,
 };
 

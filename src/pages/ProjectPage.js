@@ -1,21 +1,28 @@
-import React, { useCallback, useState } from "react";
+import React, { Suspense, lazy, useCallback, useState } from "react";
 import GitHubRepoBox from "../components/project/GitHubRepoBox";
 import { Link, useParams } from "react-router-dom";
 import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
   LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper,
-  LuRocket, LuShuffle, LuSkipForward, LuWorkflow,
+  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuNetwork, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
 } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
+import ReplanDialog from "../components/project/ReplanDialog";
+import ScreenDeck from "../components/project/ScreenDeck";
+
+import { phaseWeekRanges, scheduleStatus } from "../services/schedule";
 import { renderMarkdown } from "../services/markdown";
 import { resourceLink } from "../services/resources";
 import {
-  buildProgress, getChat, getProject, isBuildUnlocked, learningProgress, projectWeeks, pushedProgress,
-  togglePushed, toggleTask, unpushedDoneCount, updateProject,
+  applyReplan, buildProgress, getChat, getProject, isBuildUnlocked, learningProgress, projectStart, projectWeeks,
+  pushedProgress, skipLearning, togglePushed, toggleTask, undoReplan, unpushedDoneTasks, updateProject,
 } from "../services/projects";
 import { primaryBtn, secondaryBtn } from "./ResultPage";
 import "./ResultPage.css";
+
+// Loaded only when its screen opens, so mermaid stays out of the main bundle.
+const DiagramsPanel = lazy(() => import("../components/project/DiagramsPanel"));
 
 const STATUS_STYLE = {
   new: { label: "New to you", className: "bg-accent/10 text-accent" },
@@ -183,7 +190,7 @@ const LearnStage = ({ project, onToggle, onContinue, onSkip }) => {
               Skill gap filled! Your project tracker is unlocked.
             </p>
             <button type="button" onClick={onContinue} className={primaryBtn}>
-              Go to project tracker
+              Start building
               <LuArrowRight aria-hidden="true" className="h-4 w-4" />
             </button>
           </>
@@ -205,22 +212,28 @@ const LearnStage = ({ project, onToggle, onContinue, onSkip }) => {
 
 // ------------------------------------------------------------ Stage 2: build
 
+/** The card every build screen sits in. */
+const Screen = ({ icon, title, intro, children }) => (
+  <section aria-label={title} className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
+    <SectionHeading icon={icon}>{title}</SectionHeading>
+    {intro && <p className="mb-5 text-sm text-muted-foreground">{intro}</p>}
+    {children}
+  </section>
+);
+
 const Architecture = ({ architecture }) => {
   const stack = Object.entries(STACK_LABELS)
     .map(([key, label]) => [label, (architecture.tech_stack || {})[key] || []])
     .filter(([, items]) => items.length);
 
   return (
-    <section aria-labelledby="arch-title" className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
-      <SectionHeading icon={LuLayers}>
-        <span id="arch-title">Project architecture</span>
-      </SectionHeading>
+    <Screen icon={LuLayers} title="Project architecture">
       {architecture.overview && <p className="mb-6 max-w-[72ch] leading-relaxed text-foreground">{architecture.overview}</p>}
 
       {stack.length > 0 && (
         <div className="mb-6">
           <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Tech stack</h3>
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <dl className="screen-stagger grid gap-3 sm:grid-cols-2">
             {stack.map(([label, items]) => (
               <div key={label} className="rounded-2xl bg-muted/60 p-3">
                 <dt className="mb-2 text-sm font-semibold text-foreground">{label}</dt>
@@ -240,7 +253,7 @@ const Architecture = ({ architecture }) => {
           <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             <LuBlocks aria-hidden="true" className="h-4 w-4" /> Components
           </h3>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="screen-stagger grid gap-3 sm:grid-cols-2">
             {architecture.components.map((c, i) => (
               <li key={`${i}-${c.name}`} className="rounded-2xl border border-border p-4">
                 <p className="font-semibold text-foreground">{c.name}</p>
@@ -257,63 +270,56 @@ const Architecture = ({ architecture }) => {
           </ul>
         </div>
       )}
-
-      {architecture.data_flow.length > 0 && (
-        <div className="mb-6">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            <LuWorkflow aria-hidden="true" className="h-4 w-4" /> How data flows
-          </h3>
-          <ol className="space-y-2">
-            {architecture.data_flow.map((step, i) => (
-              <li key={i} className="flex items-start gap-3">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>
-                <span className="pt-0.5 text-sm leading-relaxed text-foreground">{step}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {architecture.folder_structure && (
-          <details className="group rounded-2xl border border-border p-4 sm:col-span-2">
-            <summary className="flex min-h-[32px] cursor-pointer list-none items-center gap-2 font-semibold text-foreground">
-              <LuFolderTree aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
-              Suggested folder structure
-              <span className="ml-auto text-muted-foreground transition-transform duration-200 group-open:rotate-90">›</span>
-            </summary>
-            <pre className="mt-3 overflow-x-auto rounded-xl bg-[#0f172a] p-4 text-sm leading-relaxed text-slate-200">{architecture.folder_structure}</pre>
-          </details>
-        )}
-        {architecture.datasets.length > 0 && (
-          <div className="rounded-2xl border border-border p-4 sm:col-span-2">
-            <p className="mb-2 flex items-center gap-2 font-semibold text-foreground">
-              <LuDatabase aria-hidden="true" className="h-4 w-4 text-muted-foreground" /> Datasets to look at
-            </p>
-            <ul className="flex flex-wrap gap-2">
-              {architecture.datasets.map((d) => (
-                <li key={d}>
-                  <a
-                    href={`https://www.google.com/search?q=${encodeURIComponent(`${d} dataset`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-muted px-3 text-sm font-medium hover:bg-primary/10"
-                  >
-                    {d}
-                    <LuExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </section>
+    </Screen>
   );
 };
 
+const DataFlow = ({ steps }) => (
+  <Screen icon={LuWorkflow} title="How data flows" intro="What happens in your project, from the first input to the final result.">
+    <ol className="screen-stagger">
+      {steps.map((step, i) => (
+        <li key={i} className="relative flex items-start gap-4 pb-5 last:pb-0">
+          {i < steps.length - 1 && <span aria-hidden="true" className="absolute left-[17px] top-9 h-full w-0.5 bg-primary/25" />}
+          <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{i + 1}</span>
+          <span className="flex-1 rounded-2xl bg-muted/60 px-4 py-2.5 text-sm leading-relaxed text-foreground">{step}</span>
+        </li>
+      ))}
+    </ol>
+  </Screen>
+);
+
+const FolderStructure = ({ tree }) => (
+  <Screen icon={LuFolderTree} title="Suggested folder structure" intro="Create these folders first, so every file has a place from day one.">
+    <pre tabIndex={0} aria-label="Folder structure" className="overflow-x-auto rounded-2xl bg-[#0f172a] p-5 text-sm leading-relaxed text-slate-200">{tree}</pre>
+  </Screen>
+);
+
+const Datasets = ({ datasets }) => (
+  <Screen icon={LuDatabase} title="Datasets you need" intro="Check the size, licence and labels of each dataset before you choose one.">
+    <ul className="screen-stagger grid gap-3 sm:grid-cols-2">
+      {datasets.map((d) => (
+        <li key={d}>
+          <a
+            href={`https://www.google.com/search?q=${encodeURIComponent(`${d} dataset`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-full min-h-[72px] items-center gap-3 rounded-2xl border border-border p-4 transition-colors hover:border-primary/50 hover:bg-primary/5"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary dark:text-heading">
+              <LuDatabase aria-hidden="true" className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1 break-words font-semibold text-foreground">{d}</span>
+            <LuExternalLink aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </Screen>
+);
+
 /** A roadmap task: checkbox, "How to do it" brief and a button to ask the AI mentor. */
-const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogglePushed }) => {
+const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogglePushed, overdue }) => {
   const how = task.how || [];
   const changes = task.changes || [];
   const hasBrief = how.length > 0 || changes.length > 0 || Boolean(task.done_when);
@@ -330,6 +336,11 @@ const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogg
           />
           <span className={`text-sm leading-relaxed ${checked ? "text-muted-foreground line-through decoration-muted-foreground/60" : "text-foreground"}`}>
             {task.text}
+            {overdue && (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 align-middle text-xs font-semibold text-accent">
+                <LuClock aria-hidden="true" className="h-3 w-3" /> Overdue
+              </span>
+            )}
           </span>
         </label>
         <button
@@ -401,11 +412,49 @@ const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogg
   );
 };
 
-const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => {
+const STATUS_PILL = {
+  ahead: { text: () => "Ahead of plan", className: "bg-success/10 text-success" },
+  on_track: { text: () => "On track", className: "bg-success/10 text-success" },
+  behind: { text: (s) => `Behind by ${s.behindBy} tasks`, className: "bg-accent/10 text-accent" },
+  far_behind: { text: (s) => `Behind by ${s.behindBy} tasks`, className: "bg-destructive/10 text-destructive" },
+};
+
+/** "Week X of N", on-track pill and the editable start date. */
+const ScheduleBar = ({ project, status, onStartChange }) => {
+  const pill = status.overdue
+    ? { text: () => "Project period over", className: "bg-muted text-muted-foreground" }
+    : STATUS_PILL[status.status];
+  const start = (projectStart(project) || "").slice(0, 10);
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <p className="font-semibold text-foreground">
+        Week {status.currentWeek} of {status.totalWeeks}
+        <span className={`ml-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${pill.className}`}>{pill.text(status)}</span>
+      </p>
+      <label className="no-print ml-auto flex items-center gap-2 text-muted-foreground">
+        Project start date
+        <input
+          type="date"
+          value={start}
+          onChange={(e) => e.target.value && onStartChange(new Date(`${e.target.value}T00:00:00`).toISOString())}
+          className="h-10 rounded-lg border border-input bg-card px-2 text-sm text-foreground"
+        />
+      </label>
+    </div>
+  );
+};
+
+const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onProjectChange }) => {
+  const [replanOpen, setReplanOpen] = useState(false);
+  const closeReplan = useCallback(() => setReplanOpen(false), []);
+  const status = scheduleStatus(project);
+  const ranges = phaseWeekRanges(project);
+  const canUndo = (project.planHistory || []).length > 0;
   const progress = buildProgress(project);
   const complete = progress.percent === 100;
   const pushedAll = pushedProgress(project);
-  const notPushed = unpushedDoneCount(project);
+  const notPushedTasks = unpushedDoneTasks(project);
+  const notPushed = notPushedTasks.length;
   const pushed = project.pushed || {};
 
   return (
@@ -424,20 +473,68 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => 
       >
         <span id="roadmap-title">{projectWeeks(project)}-week project tracker</span>
       </SectionHeading>
+      <ScheduleBar
+        project={project}
+        status={status}
+        onStartChange={(startedAt) => onProjectChange(updateProject(project.id, { startedAt }))}
+      />
       <div className="mb-4">
         <ProgressBar percent={progress.percent} label="Project progress" tone={complete ? "success" : "primary"} />
       </div>
 
-      <GitHubRepoBox repoUrl={project.repoUrl || ""} pushed={pushedAll} onSave={onRepoChange} />
+      {!complete && (status.status === "behind" || status.status === "far_behind") && (
+        <div className="no-print mb-4 flex flex-col gap-3 rounded-2xl border border-accent/30 bg-accent/10 p-4 sm:flex-row sm:items-center">
+          <LuTriangleAlert aria-hidden="true" className="h-5 w-5 shrink-0 text-accent" />
+          <p className="flex-1 text-sm font-semibold text-foreground">
+            You're {status.behindBy} tasks behind. Re-plan the remaining {status.weeksLeft} weeks?
+          </p>
+          <button type="button" className={primaryBtn} onClick={() => setReplanOpen(true)}>Re-plan now</button>
+        </div>
+      )}
+
+      <div className="no-print mb-4 flex flex-wrap gap-2">
+        {!complete && (
+          <button type="button" className={secondaryBtn} onClick={() => setReplanOpen(true)}>
+            <LuCalendarSync aria-hidden="true" className="h-4 w-4" /> Re-plan remaining weeks
+          </button>
+        )}
+        {canUndo && (
+          <button type="button" className={secondaryBtn} onClick={() => onProjectChange(undoReplan(project.id))}>
+            <LuUndo2 aria-hidden="true" className="h-4 w-4" /> Undo re-plan
+          </button>
+        )}
+      </div>
+      {replanOpen && (
+        <ReplanDialog
+          project={project}
+          weeksLeft={Math.max(1, status.weeksLeft)}
+          onClose={closeReplan}
+          onApply={(replan) => {
+            onProjectChange(applyReplan(project.id, replan));
+            setReplanOpen(false);
+          }}
+        />
+      )}
+
+      <GitHubRepoBox
+        repoUrl={project.repoUrl || ""}
+        pushed={pushedAll}
+        onSave={onRepoChange}
+      />
 
       {notPushed > 0 && (
-        <p className="mb-6 flex items-start gap-2 rounded-2xl border border-accent/30 bg-accent/10 p-3 text-sm text-foreground">
-          <LuGithub aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-          <span>
-            <span className="font-semibold">{notPushed} finished {notPushed === 1 ? "task is" : "tasks are"} not on GitHub yet.</span>{" "}
-            Commit and push them, then mark them “Pushed”.
-          </span>
-        </p>
+        <details className="mb-6 rounded-2xl border border-accent/30 bg-accent/10 p-3 text-sm text-foreground">
+          <summary className="flex cursor-pointer items-start gap-2">
+            <LuGithub aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            <span>
+              <span className="font-semibold">{notPushed} finished {notPushed === 1 ? "task is" : "tasks are"} not on GitHub yet.</span>{" "}
+              Commit and push them, or mark them “Pushed”.
+            </span>
+          </summary>
+          <ul className="mt-2 list-disc pl-10">
+            {notPushedTasks.map((t) => <li key={t.id}>{t.text}</li>)}
+          </ul>
+        </details>
       )}
 
       {complete && (
@@ -452,8 +549,10 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => 
           const done = phase.tasks.filter((t) => project.done[t.id]).length;
           const phasePushed = phase.tasks.filter((t) => pushed[t.id]).length;
           const phaseComplete = done === phase.tasks.length;
+          const isCurrent = p === status.currentPhase && !status.overdue;
+          const isPast = status.overdue || ranges[p].to < status.currentWeek;
           return (
-            <li key={`${phase.weeks}-${phase.title}`} className="relative">
+            <li key={`${p}-${phase.weeks}-${phase.title}`} className={`relative ${isCurrent ? "rounded-2xl bg-primary/5 p-2 ring-1 ring-primary/30" : ""}`}>
               <span
                 aria-hidden="true"
                 className={`absolute -left-[33px] top-1 grid h-5 w-5 place-items-center rounded-full border-2 ${
@@ -469,6 +568,9 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => 
                   </span>
                 )}
                 <h3 className="text-base font-bold text-foreground">{phase.title}</h3>
+                {isCurrent && (
+                  <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">This week</span>
+                )}
                 <span className="text-xs tabular-nums text-muted-foreground">
                   {done}/{phase.tasks.length} done · {phasePushed}/{phase.tasks.length} pushed
                 </span>
@@ -485,6 +587,7 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => 
                     chatCount={getChat(project, task.id).filter((m) => m.role === "user").length}
                     pushed={Boolean(pushed[task.id])}
                     onTogglePushed={() => onTogglePushed(task.id)}
+                    overdue={isPast && !project.done[task.id]}
                   />
                 ))}
               </ul>
@@ -560,13 +663,66 @@ const ProjectPage = () => {
     setProject(updateProject(project.id, { stage: next }));
     window.scrollTo({ top: 0 });
   };
-  const skipLearning = () => {
-    setProject(updateProject(project.id, { skippedLearning: true, stage: "build" }));
+  const handleSkipLearning = () => {
+    setProject(skipLearning(project.id));
     window.scrollTo({ top: 0 });
   };
 
+  const research = (
+    <div className="space-y-4">
+      <details className="group rounded-3xl border border-border bg-card p-5">
+        <summary className="flex min-h-[32px] cursor-pointer list-none items-center gap-2 font-semibold text-foreground">
+          <LuBookOpen aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+          Original project idea
+          <span className="ml-auto text-muted-foreground transition-transform duration-200 group-open:rotate-90">›</span>
+        </summary>
+        <div className="markdown-body mt-4" dangerouslySetInnerHTML={{ __html: renderMarkdown(project.ideaMarkdown) }} />
+      </details>
+    </div>
+  );
+
+  const { architecture } = project.plan;
+  const screens = [
+    { id: "architecture", label: "Architecture", icon: LuLayers, content: <Architecture architecture={architecture} /> },
+    architecture.data_flow.length > 0 && {
+      id: "flow", label: "Data flow", icon: LuWorkflow, content: <DataFlow steps={architecture.data_flow} />,
+    },
+    architecture.folder_structure && {
+      id: "folders", label: "Folders", icon: LuFolderTree, content: <FolderStructure tree={architecture.folder_structure} />,
+    },
+    architecture.datasets.length > 0 && {
+      id: "datasets", label: "Datasets", icon: LuDatabase, content: <Datasets datasets={architecture.datasets} />,
+    },
+    {
+      id: "diagrams", label: "Diagrams", icon: LuNetwork, content: (
+        <Screen icon={LuNetwork} title="Diagrams for your report" intro="Built from your plan, ready for Word and slides.">
+          <Suspense fallback={<p aria-live="polite" className="text-sm text-muted-foreground">Loading diagrams…</p>}>
+            <DiagramsPanel project={project} onProjectChange={(updated) => updated && setProject(updated)} />
+          </Suspense>
+        </Screen>
+      ),
+    },
+    { id: "research", label: "Research", icon: LuSearch, content: research },
+    {
+      id: "tracker", label: "Tracker", icon: LuListChecks, content: (
+        <Roadmap
+          project={project}
+          onToggle={handleToggle}
+          onAsk={setChatThread}
+          onTogglePushed={(taskId) => setProject(togglePushed(project.id, taskId))}
+          onRepoChange={(repoUrl) => setProject(updateProject(project.id, { repoUrl }))}
+          onProjectChange={(updated) => updated && setProject(updated)}
+        />
+      ),
+    },
+  ].filter(Boolean);
+  // Reopen the last screen; projects already in progress start at the tracker.
+  const buildStep = project.buildStep || (build.completed > 0 ? "tracker" : "architecture");
+  const showScreen = (next) => setProject(updateProject(project.id, { buildStep: next }));
+
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
+    // The build stage adds a left step sidebar from lg up, so it gets the extra width for it.
+    <div className={`mx-auto max-w-4xl overflow-x-clip px-4 pb-28 pt-8 sm:px-6 sm:pt-10 ${stage === "build" ? "lg:max-w-6xl" : ""}`}>
       <div className="mb-6">
         <Link
           to={project.sourceResultId ? `/result?id=${project.sourceResultId}` : "/projects"}
@@ -580,7 +736,7 @@ const ProjectPage = () => {
           My project
         </p>
         <h1 className="text-balance text-3xl font-extrabold tracking-tight text-heading sm:text-4xl">{project.title}</h1>
-        {project.plan.summary && <p className="mt-3 max-w-[72ch] text-muted-foreground">{project.plan.summary}</p>}
+        {stage === "learn" && project.plan.summary && <p className="mt-3 max-w-[72ch] text-muted-foreground">{project.plan.summary}</p>}
         <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
           <LuClock aria-hidden="true" className="h-4 w-4" />
           Planned for {projectWeeks(project)} weeks
@@ -593,28 +749,13 @@ const ProjectPage = () => {
       </div>
 
       {stage === "learn" ? (
-        <LearnStage project={project} onToggle={handleToggle} onContinue={() => goTo("build")} onSkip={skipLearning} />
-      ) : (
         <div className="space-y-6">
-          <Architecture architecture={project.plan.architecture} />
-          <Roadmap
-            project={project}
-            onToggle={handleToggle}
-            onAsk={setChatThread}
-            onTogglePushed={(taskId) => setProject(togglePushed(project.id, taskId))}
-            onRepoChange={(repoUrl) => setProject(updateProject(project.id, { repoUrl }))}
-          />
+          <LearnStage project={project} onToggle={handleToggle} onContinue={() => goTo("build")} onSkip={handleSkipLearning} />
+          {research}
         </div>
+      ) : (
+        <ScreenDeck label="Project screens" steps={screens} currentId={buildStep} onChange={showScreen} />
       )}
-
-      <details className="group mt-8 rounded-3xl border border-border bg-card p-5">
-        <summary className="flex min-h-[32px] cursor-pointer list-none items-center gap-2 font-semibold text-foreground">
-          <LuBookOpen aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
-          Original project idea
-          <span className="ml-auto text-muted-foreground transition-transform duration-200 group-open:rotate-90">›</span>
-        </summary>
-        <div className="markdown-body mt-4" dangerouslySetInnerHTML={{ __html: renderMarkdown(project.ideaMarkdown) }} />
-      </details>
 
       {!chatThread && (
         <button
