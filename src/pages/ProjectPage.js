@@ -285,7 +285,7 @@ const DataFlow = ({ steps }) => (
 
 const FolderStructure = ({ tree }) => (
   <Screen icon={LuFolderTree} title="Suggested folder structure" intro="Create these folders first, so every file has a place from day one.">
-    <pre tabIndex={0} aria-label="Folder structure" className="overflow-x-auto rounded-2xl bg-[#0f172a] p-5 text-sm leading-relaxed text-slate-200">{tree}</pre>
+    <pre tabIndex={0} aria-label="Folder structure" className="overflow-x-auto rounded-2xl bg-[#0f172a] p-5 dark:bg-muted text-sm leading-relaxed text-slate-200">{tree}</pre>
   </Screen>
 );
 
