@@ -12,6 +12,7 @@ import {
 } from "../components/result/IdeaViews";
 import { listProjects } from "../services/projects";
 import StartProjectButton from "../components/project/StartProjectButton";
+import NoveltyPanel from "../components/project/NoveltyPanel";
 import { addHistoryEntry, getHistoryEntry } from "../services/storage";
 import { generateProjects } from "../services/generate";
 import { describeSettings } from "../services/buildPayload";
@@ -74,6 +75,16 @@ const IdeaHeader = ({ idea, meta, recommended, resultId, existingProjectId, numb
     </div>
     <div className="no-print">
       <StartHint />
+      <details className="mt-4 rounded-2xl border border-border bg-card p-4">
+        <summary className="cursor-pointer font-semibold">Check novelty: has this been done before?</summary>
+        <div className="mt-3">
+          <NoveltyPanel
+            title={idea.title}
+            ideaMarkdown={idea.markdown}
+            language={(getLastPayload() || {}).language || "english"}
+          />
+        </div>
+      </details>
     </div>
   </div>
 );

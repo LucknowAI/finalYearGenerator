@@ -149,6 +149,18 @@ export const requestProgressReport = async (payload, { onDelta } = {}) => {
   return summary ? { ok: true, summary } : { ok: false, error: friendlyError("") };
 };
 
+/** Novelty check: { ok, result: { queries, sources, sourcesUnavailable, analysis, message } } or { ok: false, error }. */
+export const requestNoveltyCheck = async (payload) => {
+  const r = await post(API_ENDPOINTS.NOVELTY_CHECK, payload);
+  if (!r.ok) return r;
+  const b = r.body;
+  if (!Array.isArray(b.sources)) return { ok: false, error: friendlyError("") };
+  return {
+    ok: true,
+    result: { queries: b.queries || [], sources: b.sources, sourcesUnavailable: b.sources_unavailable || [], analysis: b.analysis || null, message: b.message || "" },
+  };
+};
+
 /** Turn raw provider errors into something a student can act on. */
 export const friendlyError = (raw) => {
   const message = raw ? String(raw) : "";

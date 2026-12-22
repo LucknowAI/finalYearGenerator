@@ -293,3 +293,13 @@ test("logbook keeps 20 reports; import sanitizes reports and reportInfo", () => 
   expect(q.reports).toHaveLength(1);
   expect(q.reports[0].view).toBeUndefined();
 });
+
+test("novelty is sanitized on import", () => {
+  const p = { id: "n", plan: SAMPLE_PLAN, novelty: { checkedAt: "2026-01-01", queries: ["q"],
+    sources: [{ id: "S1", title: "Ok", url: "https://arxiv.org/abs/1" }, { id: "S2", title: "Bad", url: "javascript:alert(1)" }],
+    analysis: { novelty_score: 3, verdict: "v", closest: [{ ref: "S2", overlap: "x" }], differentiators: [], literature_table: [] } } };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [p] }));
+  const n = getProject("n").novelty;
+  expect(n.sources.map((s) => s.id)).toEqual(["S1"]);
+  expect(n.analysis.closest).toEqual([]);
+});

@@ -9,6 +9,7 @@ import {
 } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
 import ReplanDialog from "../components/project/ReplanDialog";
+import NoveltyPanel from "../components/project/NoveltyPanel";
 import ScreenDeck from "../components/project/ScreenDeck";
 import { taskTag } from "../services/github";
 
@@ -727,6 +728,23 @@ const ProjectPage = () => {
 
   const research = (
     <div className="space-y-4">
+      <details className="group rounded-3xl border border-border bg-card p-5" open={Boolean(project.novelty) || undefined}>
+        <summary className="flex min-h-[32px] cursor-pointer list-none items-center gap-2 font-semibold text-foreground">
+          <LuSearch aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+          Novelty check and literature survey
+          <span className="ml-auto text-muted-foreground transition-transform duration-200 group-open:rotate-90">›</span>
+        </summary>
+        <div className="mt-4">
+          <NoveltyPanel
+            title={project.title}
+            ideaMarkdown={project.ideaMarkdown}
+            language={project.language || "english"}
+            saved={project.novelty}
+            onSaved={(novelty) => setProject(updateProject(project.id, { novelty }))}
+            onAskMentor={(question) => setChatThread({ id: "project", initialInput: question })}
+          />
+        </div>
+      </details>
       <details className="group rounded-3xl border border-border bg-card p-5">
         <summary className="flex min-h-[32px] cursor-pointer list-none items-center gap-2 font-semibold text-foreground">
           <LuBookOpen aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
@@ -834,6 +852,7 @@ const ProjectPage = () => {
       )}
       {chatThread && (
         <ChatPanel
+          key={`${chatThread.id}:${chatThread.initialInput || ""}`}
           project={project}
           thread={chatThread}
           onClose={closeChat}

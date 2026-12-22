@@ -43,7 +43,7 @@ export const taskContext = (task, phase) => {
  * Messages are saved with the project, so the conversation survives a refresh.
  */
 const ChatPanel = ({ project, thread, onClose, onProjectChange }) => {
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(thread.initialInput || "");
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState(""); // the reply as it streams in
   const [error, setError] = useState("");

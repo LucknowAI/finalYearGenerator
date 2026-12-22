@@ -15,6 +15,7 @@ from prompt_builder import build_prompt, load_template
 from plan_builder import build_plan_prompt, load_plan_template, parse_plan
 from chat_builder import build_chat_messages
 from replan_builder import build_replan_prompt, load_replan_template, parse_replan
+import novelty_builder
 from report_builder import build_report_prompt, load_report_template
 from usecase_builder import build_usecase_prompt, load_usecase_template, parse_use_cases
 from viva_builder import build_viva_prompt, known_id_set, load_viva_template, parse_viva
@@ -32,6 +33,8 @@ replan_template = load_replan_template()
 viva_template = load_viva_template()
 usecase_template = load_usecase_template()
 report_template = load_report_template()
+novelty_queries_template = novelty_builder.load_template(novelty_builder.QUERIES_TEMPLATE_PATH)
+novelty_template = novelty_builder.load_template(novelty_builder.NOVELTY_TEMPLATE_PATH)
 
 # The only model the app uses. Clients cannot pick another one: any
 # model_name they send is ignored. Change it in .env (server-side) when a
@@ -210,6 +213,14 @@ class ProgressReportRequest(BaseModel):
     github_commits: Optional[int] = Field(None, ge=0, le=100000)
     blockers: str = Short(1000)
     notes: str = Short(1000)
+
+
+class NoveltyRequest(BaseModel):
+    """The idea only - no profile fields."""
+    api_key: str
+    language: Literal["english", "hindi", "hinglish"] = "english"
+    idea_title: str = Short(200)
+    idea_markdown: str = Field(..., min_length=1, max_length=6000)
 
 
 port = int(os.getenv("PORT", "5000"))
@@ -484,6 +495,44 @@ def progress_report(data: ProgressReportRequest, request: Request):
     if not text:
         return error_response(502, EMPTY_REPLY)
     return {"success": True, "summary": text, "model": model_name}
+
+
+@app.post("/novelty-check")
+def novelty_check(data: NoveltyRequest):
+    """Search real papers and repos for the idea, then judge its novelty against them."""
+    model_name = DEFAULT_MODEL
+    logger.info("Novelty request: language=%s", data.language)
+    if not data.api_key or not data.api_key.strip():
+        return error_response(400, "API key is required")
+
+    from scripts.gemini_agent import UnifiedLLMModel
+
+    user_model = UnifiedLLMModel(model_name=model_name, api_key=data.api_key.strip())
+    queries = generate_json(
+        user_model, novelty_builder.build_queries_prompt(data, novelty_queries_template),
+        novelty_builder.parse_queries, "novelty-queries",
+    )
+    if isinstance(queries, JSONResponse):
+        return queries
+    if not queries:
+        queries = [data.idea_title.strip() or data.idea_markdown.strip()[:100]]
+
+    sources, unavailable = novelty_builder.search_sources(queries)
+    logger.info("Novelty sources: %s found, unavailable=%s", len(sources), unavailable)
+    result = {"success": True, "queries": queries, "sources": sources,
+              "sources_unavailable": unavailable, "analysis": None, "model": model_name}
+    if not sources:
+        return {**result, "message": novelty_builder.NO_RESULTS}
+
+    ids = {s["id"] for s in sources}
+    analysis = generate_json(
+        user_model, novelty_builder.build_novelty_prompt(data, sources, novelty_template),
+        lambda text: novelty_builder.parse_analysis(text, ids), "novelty-analysis",
+    )
+    if isinstance(analysis, JSONResponse) or analysis is None:
+        # the real sources are still useful without the AI's comparison
+        return {**result, "message": novelty_builder.ANALYSIS_FAILED}
+    return {**result, "analysis": analysis}
 
 
 # Mount static files (React build) if they exist

@@ -2,6 +2,7 @@
 // Saved in this browser only. The API key is never saved.
 import { cleanVivas, MAX_VIVAS } from "./viva";
 import { validateCompact } from "./shareLink";
+import { cleanNovelty } from "./novelty";
 
 const PROJECTS_KEY = "fyg.projects";
 const DEFAULT_WEEKS = 14;
@@ -94,6 +95,7 @@ export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model
     dismissedMatches: {}, // { taskId: [sha] } - suggestions the student rejected
     reportInfo: {},      // header of the weekly report: names, roll numbers, guide... (never sent to the AI)
     reports: [],         // logbook: [{ id, createdAt, from, to, text, aiSummary }], newest last
+    novelty: null,       // { checkedAt, queries, sources, sourcesUnavailable, analysis, message }
   };
   const list = [project, ...read()].slice(0, MAX_PROJECTS);
   let saved = write(list);
@@ -505,6 +507,7 @@ const cleanProject = (p) => {
     dismissedMatches: cleanDismissed(p.dismissedMatches),
     reportInfo: cleanReportInfo(p.reportInfo),
     reports: cleanReports(p.reports),
+    novelty: cleanNovelty(p.novelty),
   };
 };
 
