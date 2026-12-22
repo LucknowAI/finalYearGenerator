@@ -99,3 +99,179 @@ test.each([
 ])("normalizeRepoUrl(%p)", (input, expected) => {
   expect(normalizeRepoUrl(input)).toBe(expected);
 });
+
+import { exportProjects, importProjects, MAX_PROJECTS } from "./projects";
+
+test("export then import restores progress on a fresh browser", () => {
+  const p = createProject({ title: "Crop", plan: SAMPLE_PLAN });
+  toggleTask(p.id, "l-1-0");
+  togglePushed(p.id, "r-0-0");
+  updateProject(p.id, { repoUrl: "https://github.com/me/crop" });
+  const backup = exportProjects();
+
+  window.localStorage.clear();
+  expect(importProjects(backup)).toEqual({ ok: true, imported: 1, replaced: 0 });
+  const restored = getProject(p.id);
+  expect(restored.done).toEqual({ "l-1-0": true });
+  expect(restored.pushed).toEqual({ "r-0-0": true });
+  expect(restored.repoUrl).toBe("https://github.com/me/crop");
+
+  // importing again replaces by id instead of duplicating
+  expect(importProjects(backup)).toEqual({ ok: true, imported: 1, replaced: 1 });
+  expect(listProjects()).toHaveLength(1);
+});
+
+test("import rejects bad files without touching saved projects", () => {
+  createProject({ title: "Keep me", plan: SAMPLE_PLAN });
+  expect(importProjects("not json").ok).toBe(false);
+  expect(importProjects(JSON.stringify({ projects: [] })).error).toMatch(/not a project backup/);
+  expect(importProjects(JSON.stringify({ format: "fyg.projects", version: 99, projects: [] })).error).toMatch(/newer version/);
+  expect(importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [{ id: "x" }] })).error).toMatch(/No projects/);
+  expect(listProjects().map((p) => p.title)).toEqual(["Keep me"]);
+});
+
+test("import drops unsafe links and refuses to go over the project limit", () => {
+  const evil = { id: "e", title: "E", plan: SAMPLE_PLAN, repoUrl: "javascript:alert(1)", done: { a: true, b: "yes" } };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [evil] }));
+  expect(getProject("e").repoUrl).toBe("");
+  expect(getProject("e").done).toEqual({ a: true });
+
+  const many = Array.from({ length: MAX_PROJECTS }, (_, i) => ({ id: `n${i}`, plan: SAMPLE_PLAN }));
+  const r = importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: many }));
+  expect(r.ok).toBe(false);
+  expect(r.error).toMatch(/Delete 1/);
+  expect(listProjects()).toHaveLength(1);
+});
+
+import { applyReplan, getChat, mergeReplan, newTaskId, saveChat, undoReplan, withTaskIds } from "./projects";
+
+test("withTaskIds keeps existing ids; new plans still get positional ids", () => {
+  const once = withTaskIds(SAMPLE_PLAN);
+  expect(once.roadmap[0].tasks[0].id).toBe("r-0-0");
+  const moved = { ...once, roadmap: [...once.roadmap].reverse() };
+  expect(withTaskIds(moved).roadmap.flatMap((ph) => ph.tasks.map((t) => t.id))).toEqual(
+    moved.roadmap.flatMap((ph) => ph.tasks.map((t) => t.id))
+  );
+  expect(withTaskIds(once)).toEqual(once);
+});
+
+test("newTaskId is unique within the project", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  const a = newTaskId(p);
+  const b = newTaskId(p);
+  expect(a).toMatch(/^r-x-/);
+  expect(a).not.toBe(b);
+});
+
+test("ticking records doneAt; unticking removes it", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  expect(p.startedAt).toBe(p.createdAt);
+  const ticked = toggleTask(p.id, "r-0-0");
+  expect(Date.parse(ticked.doneAt["r-0-0"])).not.toBeNaN();
+  expect(toggleTask(p.id, "r-0-0").doneAt).toEqual({});
+});
+
+test("re-plan keeps done work, ids, pushed marks and chats; undo restores", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  toggleTask(p.id, "r-0-0");
+  togglePushed(p.id, "r-0-0");
+  togglePushed(p.id, "r-0-1");
+  saveChat(p.id, "r-0-1", [{ role: "user", content: "how?" }]);
+  const before = getProject(p.id);
+
+  const replan = {
+    summary: "s",
+    phases: [{ weeks: "7-14", title: "Rest", goal: "", tasks: [
+      { keep_id: "r-0-1", text: "Simpler collect", how: [], changes: [], done_when: "" },
+      { keep_id: null, text: "Brand new", how: [], changes: [], done_when: "" },
+    ] }],
+    dropped: [],
+  };
+  const merged = mergeReplan(before, replan);
+  expect(merged[0].tasks.map((t) => t.id)).toEqual(["r-0-0"]); // only done tasks of old phases
+  expect(merged[1].tasks[0].id).toBe("r-0-1");
+  expect(merged[1].tasks[1].id).toMatch(/^r-x-/);
+
+  const after = applyReplan(p.id, replan);
+  expect(after.planHistory).toHaveLength(1);
+  expect(buildProgress(after)).toEqual({ completed: 1, total: 3, percent: 33 });
+  expect(after.pushed["r-0-1"]).toBe(true);
+  expect(getChat(after, "r-0-1")).toHaveLength(1);
+
+  const undone = undoReplan(p.id);
+  expect(undone.plan.roadmap).toEqual(before.plan.roadmap);
+  expect(undone.planHistory).toEqual([]);
+});
+
+test("export/import keeps doneAt, startedAt, planHistory and re-plan ids", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  toggleTask(p.id, "r-0-0");
+  updateProject(p.id, { startedAt: "2026-01-05T00:00:00.000Z" });
+  applyReplan(p.id, { phases: [{ weeks: "2", title: "New", tasks: [{ keep_id: null, text: "Fresh" }] }] });
+  const before = getProject(p.id);
+  const backup = exportProjects();
+  window.localStorage.clear();
+  importProjects(backup);
+  const after = getProject(p.id);
+  expect(after.startedAt).toBe("2026-01-05T00:00:00.000Z");
+  expect(after.doneAt).toEqual(before.doneAt);
+  expect(after.planHistory).toHaveLength(1);
+  expect(after.plan.roadmap.flatMap((ph) => ph.tasks.map((t) => t.id))).toEqual(
+    before.plan.roadmap.flatMap((ph) => ph.tasks.map((t) => t.id))
+  );
+});
+
+test("import drops bad doneAt and planHistory entries", () => {
+  const p = { id: "z", plan: SAMPLE_PLAN, done: { a: true }, doneAt: { a: "2026-01-01", b: "2026-01-01", c: "nope" },
+    planHistory: [{ savedAt: "x", roadmap: [] }, ...Array.from({ length: 5 }, () => ({ savedAt: "2026-01-01", roadmap: [{ title: "t", tasks: [{ id: "r", text: "t" }] }] }))] };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [p] }));
+  expect(getProject("z").doneAt).toEqual({ a: "2026-01-01" });
+  expect(getProject("z").planHistory).toHaveLength(3);
+});
+
+test("useCases are sanitized on import", () => {
+  const p = { id: "u", plan: SAMPLE_PLAN, useCases: {
+    actors: [{ id: "a1", name: "Farmer" }, { id: "evil", name: "X" }, { id: "a2", name: "FARMER" }],
+    use_cases: [{ id: "u1", name: "Upload http://x.y image" }, { id: "u2", name: 5 }],
+    links: [{ actor: "a9", use_case: "u1" }],
+  } };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [p, { ...p, id: "v", useCases: { actors: [], use_cases: [] } }] }));
+  const uc = getProject("u").useCases;
+  expect(uc.actors.map((a) => a.id)).toEqual(["a1"]);
+  expect(uc.use_cases).toEqual([{ id: "u1", name: "Upload image" }]);
+  expect(uc.links).toEqual([{ actor: "a1", use_case: "u1" }]);
+  expect(getProject("v").useCases).toBeNull();
+});
+
+import { confirmMatch, dismissMatch, saveRepoActivity, setRepoUrl } from "./projects";
+import { findTaggedTasks } from "./github";
+
+test("tagged commits mark tasks pushed with evidence, without touching done", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  const after = saveRepoActivity(p.id, { repo: "a/b", fetchedAt: "2026-01-10T00:00:00Z",
+    commits: [{ sha: "1a2b3c4", message: "#T1-1 install", date: "2026-01-09", url: "https://github.com/a/b/commit/1a2b3c4" }] }, findTaggedTasks);
+  expect(after.pushed["r-0-0"]).toBe(true);
+  expect(after.pushEvidence["r-0-0"]).toEqual({ sha: "1a2b3c4", url: "https://github.com/a/b/commit/1a2b3c4", source: "tag" });
+  expect(after.done).toEqual({});
+
+  const unticked = togglePushed(p.id, "r-0-0");
+  expect(unticked.pushEvidence).toEqual({});
+
+  const linked = confirmMatch(p.id, "r-0-1", { sha: "9f9f9f9", url: "https://github.com/a/b/commit/9" });
+  expect(linked.pushEvidence["r-0-1"].source).toBe("confirmed");
+  expect(dismissMatch(p.id, "r-0-1", "abc").dismissedMatches).toEqual({ "r-0-1": ["abc"] });
+});
+
+test("changing the repo clears the cache; import drops cache and unsafe evidence", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  updateProject(p.id, { repoUrl: "https://github.com/a/b", githubCache: { repo: "a/b", fetchedAt: "2026-01-01", commits: [] } });
+  expect(setRepoUrl(p.id, "https://github.com/a/b").githubCache).not.toBeNull();
+  expect(setRepoUrl(p.id, "https://github.com/a/c").githubCache).toBeNull();
+
+  const bad = { id: "g", plan: SAMPLE_PLAN, githubCache: { repo: "a/b", commits: [] },
+    pushEvidence: { "r-0-0": { sha: "abc1234", url: "javascript:alert(1)" }, "r-0-1": { sha: "abc1234", url: "https://github.com/a/b/commit/1" }, ghost: { sha: "abc1234", url: "https://github.com/x" } } };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [bad] }));
+  const g = getProject("g");
+  expect(g.githubCache).toBeUndefined();
+  expect(Object.keys(g.pushEvidence)).toEqual(["r-0-1"]);
+});

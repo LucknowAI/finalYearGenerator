@@ -55,7 +55,9 @@ export const splitIdeas = (markdown) => {
 const singleIdeaTitle = (lines) => {
   const titleHeading = lines.findIndex((l) => /^#{2,3}\s+(?:1\.\s*)?project title/i.test(l));
   if (titleHeading !== -1) {
-    const next = lines.slice(titleHeading + 1).find((l) => l.trim());
+    const next = lines
+      .slice(titleHeading + 1)
+      .find((l) => l.trim() && !/^\s*\*\*(difficulty|in one line|key tech)/i.test(l));
     if (next && !/^#/.test(next)) return clean(next).replace(/^[-•]\s*/, "").slice(0, 120);
   }
   const heading = lines.map((l) => l.match(/^#{1,3}\s+(.*)$/)).find(
@@ -67,3 +69,121 @@ const singleIdeaTitle = (lines) => {
 /** Remove the "## Option N:" heading line (the card already shows the title). */
 export const withoutFirstHeading = (markdown) =>
   (markdown || "").replace(/^##\s+.*\n?/, "").trim();
+
+// ---------- Structure for the result page ----------
+
+/** Split Markdown into sections at headings of exactly `level` (2 = "##", 3 = "###"). */
+export const splitSections = (markdown, level) => {
+  const marker = new RegExp(`^#{${level}}\\s+(.+?)\\s*#*\\s*$`);
+  const lines = (markdown || "").split("\n");
+  const lead = [];
+  const sections = [];
+  lines.forEach((line) => {
+    const m = line.match(marker);
+    if (m) {
+      sections.push({ title: clean(m[1]).replace(/^\d+\.\s*/, ""), lines: [] });
+    } else if (sections.length) {
+      sections[sections.length - 1].lines.push(line);
+    } else {
+      lead.push(line);
+    }
+  });
+  return {
+    lead: lead.join("\n").trim(),
+    sections: sections
+      .map((s) => ({ title: s.title, body: s.lines.join("\n").trim() }))
+      .filter((s) => s.title),
+  };
+};
+
+/** Value of a "**Label:** value" line, or "". */
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const boldField = (markdown, labels) => {
+  const names = labels.map(escapeRe).join("|");
+  const re = new RegExp(`^\\s*[-*]?\\s*\\*\\*(?:${names})\\s*:?\\*\\*\\s*:?\\s*(.+)$`, "im");
+  const m = (markdown || "").match(re);
+  return m ? m[1].replace(/\*\*/g, "").trim() : "";
+};
+
+/** Remove "**Label:** value" lines that the page shows elsewhere. */
+export const withoutBoldFields = (markdown, labels) => {
+  const names = labels.map(escapeRe).join("|");
+  const re = new RegExp(`^\\s*[-*]?\\s*\\*\\*(?:${names})\\s*:?\\*\\*.*$\\n?`, "gim");
+  return (markdown || "").replace(re, "").trim();
+};
+
+const firstSentence = (text) => {
+  const plain = (text || "")
+    .split("\n")
+    .map((l) => l.replace(/^[-*>#\d.\s]+/, "").replace(/[*_`]/g, "").trim())
+    .filter((l) => l && !/^[A-Za-z ]{2,30}:$/.test(l))
+    .join(" ");
+  const m = plain.match(/^(.{20,220}?[.!?।])(\s|$)/);
+  return (m ? m[1] : plain.slice(0, 180)).trim();
+};
+
+/** Short technology names from a "Key tech" line or a tech-stack section. */
+export const techChips = (text, max = 6) => {
+  const items = [];
+  (text || "").split("\n").forEach((raw) => {
+    let line = raw.replace(/^\s*[-*•]\s*/, "").replace(/[*_`]/g, "").trim();
+    if (!line || /^#/.test(line)) return;
+    if (line.includes(":")) line = line.slice(line.indexOf(":") + 1);
+    line
+      .replace(/\([^)]*\)/g, "")
+      .split(/,|;|\/| and | & /)
+      .map((s) => s.replace(/[.]+$/, "").trim())
+      .filter((s) => s.length >= 2 && s.length <= 28 && s.split(/\s+/).length <= 3)
+      .forEach((s) => items.push(s));
+  });
+  const seen = new Set();
+  return items.filter((s) => {
+    const k = s.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).slice(0, max);
+};
+
+const find = (sections, pattern) => sections.find((s) => pattern.test(s.title));
+
+const META_LABELS = ["Difficulty", "In one line", "Key tech"];
+
+/**
+ * Everything the result page shows for one idea:
+ * { difficulty, pitch, tech: [...], sections: [{ title, body }] }.
+ * `level` is the heading level of the idea's sections (3 for options, 2 for a single plan).
+ */
+export const describeIdea = (markdown, level) => {
+  const body = level === 3 ? withoutFirstHeading(markdown) : markdown;
+  const { lead, sections } = splitSections(withoutBoldFields(body, META_LABELS), level);
+  const visible = sections.filter((s) => !/^project (title|recommendation|options)$/i.test(s.title));
+
+  const problem = find(visible, /problem|summary|overview|solution/i);
+  const stack = find(visible, /tech|stack|architecture/i);
+  const pitch =
+    boldField(body, ["In one line"]) ||
+    firstSentence(problem ? problem.body : lead) ||
+    "";
+  const tech = techChips(boldField(body, ["Key tech"])).length
+    ? techChips(boldField(body, ["Key tech"]))
+    : techChips(stack ? stack.body : "");
+
+  return {
+    difficulty: boldField(body, ["Difficulty"]).replace(/[^\p{L}\s/-]/gu, "").trim(),
+    pitch,
+    tech,
+    lead: level === 3 ? lead : "",
+    sections: visible,
+  };
+};
+
+/** Which option number the "My Recommendation" text points to, or null. */
+export const recommendedOption = (outro, ideas) => {
+  const text = outro || "";
+  const best = text.match(/best pick[^0-9]{0,20}(\d)/i) || text.match(/option\s*(\d)/i);
+  if (best) return Number(best[1]);
+  const byTitle = (ideas || []).find((i) => i.title && text.toLowerCase().includes(i.title.toLowerCase()));
+  return byTitle ? byTitle.number : null;
+};
