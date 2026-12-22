@@ -99,3 +99,66 @@ test.each([
 ])("normalizeRepoUrl(%p)", (input, expected) => {
   expect(normalizeRepoUrl(input)).toBe(expected);
 });
+
+import { exportProjects, importProjects, MAX_PROJECTS } from "./projects";
+
+test("export then import restores progress on a fresh browser", () => {
+  const p = createProject({ title: "Crop", plan: SAMPLE_PLAN });
+  toggleTask(p.id, "l-1-0");
+  togglePushed(p.id, "r-0-0");
+  updateProject(p.id, { repoUrl: "https://github.com/me/crop" });
+  const backup = exportProjects();
+
+  window.localStorage.clear();
+  expect(importProjects(backup)).toEqual({ ok: true, imported: 1, replaced: 0 });
+  const restored = getProject(p.id);
+  expect(restored.done).toEqual({ "l-1-0": true });
+  expect(restored.pushed).toEqual({ "r-0-0": true });
+  expect(restored.repoUrl).toBe("https://github.com/me/crop");
+
+  // importing again replaces by id instead of duplicating
+  expect(importProjects(backup)).toEqual({ ok: true, imported: 1, replaced: 1 });
+  expect(listProjects()).toHaveLength(1);
+});
+
+test("import rejects bad files without touching saved projects", () => {
+  createProject({ title: "Keep me", plan: SAMPLE_PLAN });
+  expect(importProjects("not json").ok).toBe(false);
+  expect(importProjects(JSON.stringify({ projects: [] })).error).toMatch(/not a project backup/);
+  expect(importProjects(JSON.stringify({ format: "fyg.projects", version: 99, projects: [] })).error).toMatch(/newer version/);
+  expect(importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [{ id: "x" }] })).error).toMatch(/No projects/);
+  expect(listProjects().map((p) => p.title)).toEqual(["Keep me"]);
+});
+
+test("import drops unsafe links and refuses to go over the project limit", () => {
+  const evil = { id: "e", title: "E", plan: SAMPLE_PLAN, repoUrl: "javascript:alert(1)", done: { a: true, b: "yes" } };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [evil] }));
+  expect(getProject("e").repoUrl).toBe("");
+  expect(getProject("e").done).toEqual({ a: true });
+
+  const many = Array.from({ length: MAX_PROJECTS }, (_, i) => ({ id: `n${i}`, plan: SAMPLE_PLAN }));
+  const r = importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: many }));
+  expect(r.ok).toBe(false);
+  expect(r.error).toMatch(/Delete 1/);
+  expect(listProjects()).toHaveLength(1);
+});
+
+import { withTaskIds } from "./projects";
+
+test("withTaskIds keeps existing ids; new plans still get positional ids", () => {
+  const once = withTaskIds(SAMPLE_PLAN);
+  expect(once.roadmap[0].tasks[0].id).toBe("r-0-0");
+  const moved = { ...once, roadmap: [...once.roadmap].reverse() };
+  expect(withTaskIds(moved).roadmap.flatMap((ph) => ph.tasks.map((t) => t.id))).toEqual(
+    moved.roadmap.flatMap((ph) => ph.tasks.map((t) => t.id))
+  );
+  expect(withTaskIds(once)).toEqual(once);
+});
+
+test("ticking records doneAt; unticking removes it", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  expect(p.startedAt).toBe(p.createdAt);
+  const ticked = toggleTask(p.id, "r-0-0");
+  expect(Date.parse(ticked.doneAt["r-0-0"])).not.toBeNaN();
+  expect(toggleTask(p.id, "r-0-0").doneAt).toEqual({});
+});
