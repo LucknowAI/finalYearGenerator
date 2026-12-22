@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { LuCheck, LuLoaderCircle } from "react-icons/lu";
 
 const DEFAULT_STAGES = [
@@ -11,7 +11,8 @@ const DEFAULT_STAGES = [
 ];
 
 /** Full-screen progress dialog shown while the AI is generating ideas. */
-const GeneratingOverlay = ({ open, title = "Generating your project ideas", stages = DEFAULT_STAGES }) => {
+const GeneratingOverlay = ({ open, title = "Generating your project ideas", stages = DEFAULT_STAGES, preview = "" }) => {
+  const previewRef = useRef(null);
   const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
@@ -20,6 +21,10 @@ const GeneratingOverlay = ({ open, title = "Generating your project ideas", stag
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(timer);
   }, [open]);
+
+  useEffect(() => {
+    if (previewRef.current) previewRef.current.scrollTop = previewRef.current.scrollHeight;
+  }, [preview]);
 
   if (!open) return null;
   const stage = Math.min(Math.floor(seconds / 6), stages.length - 1);
@@ -66,6 +71,16 @@ const GeneratingOverlay = ({ open, title = "Generating your project ideas", stag
             );
           })}
         </ol>
+
+        {preview && (
+          <pre
+            ref={previewRef}
+            aria-label="Ideas being written"
+            className="mt-5 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl bg-muted/60 p-3 font-sans text-xs text-muted-foreground"
+          >
+            {preview}
+          </pre>
+        )}
 
         <p className="mt-6 border-t border-border pt-4 text-sm text-muted-foreground">
           <span className="font-semibold tabular-nums text-foreground">{seconds}s</span> · Usually 15-60 seconds. Please keep this tab open.
