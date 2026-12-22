@@ -18,6 +18,7 @@ export const API_ENDPOINTS = {
   PROJECT_REPLAN: `${API_BASE_URL}/project-replan`,
   PROJECT_VIVA: `${API_BASE_URL}/project-viva`,
   USE_CASES: `${API_BASE_URL}/use-cases`,
+  PROGRESS_REPORT: `${API_BASE_URL}/progress-report`,
   HEALTH: `${API_BASE_URL}/health`,
 };
 

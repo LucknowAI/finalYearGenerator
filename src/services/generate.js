@@ -141,6 +141,14 @@ export const requestVivaTurn = async (payload) => {
 export const requestUseCases = (payload) =>
   requestField(API_ENDPOINTS.USE_CASES, payload, "use_cases", (v) => isObj(v) && Array.isArray(v.actors) && Array.isArray(v.use_cases));
 
+/** AI polish for the weekly report; streams with onDelta. { ok, summary } or { ok: false, error }. */
+export const requestProgressReport = async (payload, { onDelta } = {}) => {
+  const r = await post(API_ENDPOINTS.PROGRESS_REPORT, payload, onDelta);
+  if (!r.ok) return r;
+  const summary = ((r.streamed ? r.body.text : r.body.summary) || "").trim();
+  return summary ? { ok: true, summary } : { ok: false, error: friendlyError("") };
+};
+
 /** Turn raw provider errors into something a student can act on. */
 export const friendlyError = (raw) => {
   const message = raw ? String(raw) : "";

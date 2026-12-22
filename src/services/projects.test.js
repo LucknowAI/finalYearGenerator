@@ -275,3 +275,21 @@ test("changing the repo clears the cache; import drops cache and unsafe evidence
   expect(g.githubCache).toBeUndefined();
   expect(Object.keys(g.pushEvidence)).toEqual(["r-0-1"]);
 });
+
+import { MAX_REPORTS, saveReport } from "./projects";
+
+test("logbook keeps 20 reports; import sanitizes reports and reportInfo", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  for (let i = 0; i < 25; i += 1) saveReport(p.id, { from: "2026-01-01T00:00:00Z", to: "2026-01-08T00:00:00Z", text: `r${i}` });
+  expect(getProject(p.id).reports).toHaveLength(MAX_REPORTS);
+  expect(getProject(p.id).reports[19].text).toBe("r24");
+
+  const bad = { id: "q", plan: SAMPLE_PLAN, reportInfo: { studentNames: "Asha", evil: "x", college: 5 },
+    reports: [{ id: "a", createdAt: "2026-01-01", from: "2026-01-01", to: "bad", text: "t" },
+      { id: "b", createdAt: "2026-01-01", from: "2026-01-01", to: "2026-01-08", text: "ok", view: { v: 9 } }] };
+  importProjects(JSON.stringify({ format: "fyg.projects", version: 1, projects: [bad] }));
+  const q = getProject("q");
+  expect(q.reportInfo).toEqual({ studentNames: "Asha" });
+  expect(q.reports).toHaveLength(1);
+  expect(q.reports[0].view).toBeUndefined();
+});

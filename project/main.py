@@ -15,6 +15,7 @@ from prompt_builder import build_prompt, load_template
 from plan_builder import build_plan_prompt, load_plan_template, parse_plan
 from chat_builder import build_chat_messages
 from replan_builder import build_replan_prompt, load_replan_template, parse_replan
+from report_builder import build_report_prompt, load_report_template
 from usecase_builder import build_usecase_prompt, load_usecase_template, parse_use_cases
 from viva_builder import build_viva_prompt, known_id_set, load_viva_template, parse_viva
 
@@ -30,6 +31,7 @@ plan_template = load_plan_template()
 replan_template = load_replan_template()
 viva_template = load_viva_template()
 usecase_template = load_usecase_template()
+report_template = load_report_template()
 
 # The only model the app uses. Clients cannot pick another one: any
 # model_name they send is ignored. Change it in .env (server-side) when a
@@ -184,6 +186,30 @@ class UseCaseRequest(BaseModel):
     overview: str = Short(1000)
     components: List[Annotated[str, Field(max_length=160)]] = Field([], max_length=12)
     data_flow: List[Annotated[str, Field(max_length=240)]] = Field([], max_length=12)
+
+
+class ReportProgress(BaseModel):
+    learn_percent: int = Field(0, ge=0, le=100)
+    build_percent: int = Field(0, ge=0, le=100)
+    pushed_percent: int = Field(0, ge=0, le=100)
+    behind_by: int = Field(0, ge=0, le=1000)
+
+
+class ProgressReportRequest(BaseModel):
+    """Tracker facts only. There are deliberately no name / college / guide fields."""
+    api_key: str
+    language: Literal["english", "hindi", "hinglish"] = "english"
+    project_title: str = Short(200)
+    week_number: int = Field(1, ge=1, le=52)
+    total_weeks: int = Field(14, ge=2, le=52)
+    completed: List[TaskLine] = Field([], max_length=30)
+    in_progress: List[TaskLine] = Field([], max_length=15)
+    next_week: List[TaskLine] = Field([], max_length=15)
+    overdue: List[TaskLine] = Field([], max_length=15)
+    progress: ReportProgress = ReportProgress()
+    github_commits: Optional[int] = Field(None, ge=0, le=100000)
+    blockers: str = Short(1000)
+    notes: str = Short(1000)
 
 
 port = int(os.getenv("PORT", "5000"))
@@ -435,6 +461,29 @@ def use_cases(data: UseCaseRequest):
     if result is None:
         return error_response(502, "The AI could not build the use-case diagram. Please try again.")
     return {"success": True, "use_cases": result, "model": model_name}
+
+
+@app.post("/progress-report")
+def progress_report(data: ProgressReportRequest, request: Request):
+    """Polish the weekly report into a short summary for the guide (streamable)."""
+    model_name = DEFAULT_MODEL
+    logger.info("Report request: week=%s/%s completed=%s", data.week_number, data.total_weeks, len(data.completed))
+    if not data.api_key or not data.api_key.strip():
+        return error_response(400, "API key is required")
+
+    from scripts.gemini_agent import UnifiedLLMModel
+
+    user_model = UnifiedLLMModel(model_name=model_name, api_key=data.api_key.strip())
+    prompt = build_report_prompt(data, report_template)
+    if wants_stream(request):
+        return stream_reply(user_model, prompt, model_name, "progress-report")
+    try:
+        text = (user_model.generate_content(prompt).text or "").strip()
+    except Exception as exc:
+        return llm_failure(exc, "progress-report")
+    if not text:
+        return error_response(502, EMPTY_REPLY)
+    return {"success": True, "summary": text, "model": model_name}
 
 
 # Mount static files (React build) if they exist

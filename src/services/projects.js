@@ -1,6 +1,7 @@
 // "Started" projects: the chosen idea, its plan, and the student's progress.
 // Saved in this browser only. The API key is never saved.
 import { cleanVivas, MAX_VIVAS } from "./viva";
+import { validateCompact } from "./shareLink";
 
 const PROJECTS_KEY = "fyg.projects";
 const DEFAULT_WEEKS = 14;
@@ -91,6 +92,8 @@ export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model
     githubCache: null,   // { repo, fetchedAt, commits } - refetchable, dropped on import
     pushEvidence: {},    // { taskId: { sha, url, source: "tag" | "confirmed" } }
     dismissedMatches: {}, // { taskId: [sha] } - suggestions the student rejected
+    reportInfo: {},      // header of the weekly report: names, roll numbers, guide... (never sent to the AI)
+    reports: [],         // logbook: [{ id, createdAt, from, to, text, aiSummary }], newest last
   };
   const list = [project, ...read()].slice(0, MAX_PROJECTS);
   let saved = write(list);
@@ -243,6 +246,14 @@ export const saveViva = (id, session) => {
   if (!project) return null;
   const others = (project.vivas || []).filter((v) => v.id !== session.id);
   return updateProject(id, { vivas: [...others, session].slice(-MAX_VIVAS) });
+};
+
+/** Add a weekly report to the logbook, keeping the newest MAX_REPORTS. */
+export const saveReport = (id, entry) => {
+  const project = getProject(id);
+  if (!project) return null;
+  const report = { id: `rep-${Date.now().toString(36)}`, createdAt: new Date().toISOString(), aiSummary: "", ...entry };
+  return updateProject(id, { reports: [...(project.reports || []), report].slice(-MAX_REPORTS) });
 };
 
 // ---- re-plan ----
@@ -416,6 +427,28 @@ const cleanDismissed = (v) =>
       )
     : {};
 
+export const REPORT_INFO_KEYS = ["studentNames", "rollNumbers", "guideName", "college", "department", "projectTitle"];
+export const MAX_REPORTS = 20;
+
+const cleanReportInfo = (v) =>
+  isObject(v)
+    ? Object.fromEntries(REPORT_INFO_KEYS.filter((k) => typeof v[k] === "string" && v[k]).map((k) => [k, v[k].slice(0, 200)]))
+    : {};
+
+const cleanReports = (v) =>
+  (Array.isArray(v) ? v : [])
+    .filter((r) => isObject(r) && typeof r.id === "string" && isDate(r.createdAt) && isDate(r.from) && isDate(r.to) && typeof r.text === "string")
+    .map((r) => ({
+      id: r.id.slice(0, 40),
+      createdAt: r.createdAt,
+      from: r.from,
+      to: r.to,
+      text: r.text.slice(0, 4000),
+      aiSummary: typeof r.aiSummary === "string" ? r.aiSummary.slice(0, 3000) : "",
+      ...(validateCompact(r.view).ok ? { view: r.view } : {}),
+    }))
+    .slice(-MAX_REPORTS);
+
 const cleanDoneAt = (v, done) =>
   isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, d]) => done[k] && isDate(d))) : {};
 const trueKeys = (v) =>
@@ -470,6 +503,8 @@ const cleanProject = (p) => {
     // githubCache is only a cache: dropped on import, refetched on Refresh
     pushEvidence: cleanEvidence(p.pushEvidence, plan),
     dismissedMatches: cleanDismissed(p.dismissedMatches),
+    reportInfo: cleanReportInfo(p.reportInfo),
+    reports: cleanReports(p.reports),
   };
 };
 

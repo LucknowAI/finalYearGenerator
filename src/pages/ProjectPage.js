@@ -5,7 +5,7 @@ import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
   LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper,
-  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuNetwork, LuCopy, LuCheck, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
+  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuNotebookPen, LuNetwork, LuCopy, LuCheck, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
 } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
 import ReplanDialog from "../components/project/ReplanDialog";
@@ -801,6 +801,9 @@ const ProjectPage = () => {
         <nav aria-label="Project tools" className="no-print mt-4 flex flex-wrap gap-2">
           <Link to={`/project/${project.id}/viva`} className={secondaryBtn}>
             <LuGraduationCap aria-hidden="true" className="h-4 w-4" /> Practice viva
+          </Link>
+          <Link to={`/project/${project.id}/report`} className={secondaryBtn}>
+            <LuNotebookPen aria-hidden="true" className="h-4 w-4" /> Weekly report
           </Link>
         </nav>
       </div>
