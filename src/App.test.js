@@ -32,7 +32,7 @@ test("form shows an error summary and inline errors for missing fields", () => {
   fireEvent.click(screen.getByRole("button", { name: /next/i }));
 
   const summary = screen.getByRole("alert");
-  expect(within(summary).getByText(/please complete 7 fields/i)).toBeInTheDocument();
+  expect(within(summary).getByText(/please complete 2 fields/i)).toBeInTheDocument();
   expect(within(summary).getByRole("button", { name: "API key" })).toBeInTheDocument();
 
   const keyInput = screen.getByLabelText(/api key/i, { selector: "input" });
@@ -41,7 +41,7 @@ test("form shows an error summary and inline errors for missing fields", () => {
   // Filling the field clears its error immediately.
   fireEvent.change(keyInput, { target: { value: "abc" } });
   expect(keyInput).not.toHaveAttribute("aria-invalid");
-  expect(within(screen.getByRole("alert")).getByText(/please complete 6 fields/i)).toBeInTheDocument();
+  expect(within(screen.getByRole("alert")).getByText(/please complete 1 field/i)).toBeInTheDocument();
 });
 
 test("API key can be shown and hidden", () => {
@@ -59,4 +59,35 @@ test("header has navigation and a theme switch", () => {
   expect(document.documentElement).toHaveClass("dark");
   fireEvent.click(within(nav).getByRole("button", { name: /switch to light mode/i }));
   expect(document.documentElement).not.toHaveClass("dark");
+});
+
+test("the short form reaches the last step with only the required answers", () => {
+  renderAt("/");
+  fireEvent.change(screen.getByLabelText(/api key/i, { selector: "input" }), { target: { value: "k" } });
+  fireEvent.click(screen.getByLabelText("3rd Year"));
+  fireEvent.click(screen.getByRole("button", { name: /next: skills/i }));
+
+  ["Python", "Java", "Web development", "Machine learning"].forEach((skill) =>
+    fireEvent.click(screen.getByLabelText(`${skill}: Intermediate`))
+  );
+  fireEvent.click(screen.getByLabelText("Computer Vision"));
+  fireEvent.click(screen.getByRole("button", { name: /next: goals/i }));
+
+  fireEvent.click(screen.getByLabelText("Machine Learning Engineer"));
+  fireEvent.click(screen.getByRole("button", { name: /next: finish/i }));
+
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /generate my project ideas/i })).toBeInTheDocument();
+  expect(screen.getByText(/want sharper ideas/i)).toBeInTheDocument();
+  expect(screen.getByText("Python: Intermediate")).toBeInTheDocument();
+});
+
+test("suggestion chips fill a text answer", () => {
+  renderAt("/");
+  const input = screen.getByLabelText(/what do you enjoy/i, { selector: "input" });
+  fireEvent.click(screen.getByRole("button", { name: "Web apps" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cloud" }));
+  expect(input).toHaveValue("Web apps, Cloud");
+  fireEvent.click(screen.getByRole("button", { name: "Web apps" }));
+  expect(input).toHaveValue("Cloud");
 });
