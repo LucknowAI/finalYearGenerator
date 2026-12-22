@@ -114,6 +114,20 @@ export const requestProjectChat = async (payload, { onDelta } = {}) => {
   return reply ? { ok: true, reply } : { ok: false, error: friendlyError("") };
 };
 
+/** POST and return body[field] when check(value) passes: { ok: true, [field], model } or { ok: false, error }. */
+const requestField = async (url, payload, field, check) => {
+  const r = await post(url, payload);
+  if (!r.ok) return r;
+  const value = r.body[field];
+  return check(value) ? { ok: true, [field]: value, model: r.body.model } : { ok: false, error: friendlyError("") };
+};
+
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** Re-plan the unfinished roadmap: { ok, replan: { summary, phases, dropped } } or { ok: false, error }. */
+export const requestReplan = (payload) =>
+  requestField(API_ENDPOINTS.PROJECT_REPLAN, payload, "replan", (v) => isObj(v) && Array.isArray(v.phases) && v.phases.length > 0);
+
 /** Turn raw provider errors into something a student can act on. */
 export const friendlyError = (raw) => {
   const message = raw ? String(raw) : "";

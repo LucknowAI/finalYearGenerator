@@ -5,16 +5,18 @@ import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
   LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper,
-  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuSearch,
+  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
 } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
+import ReplanDialog from "../components/project/ReplanDialog";
 import ScreenDeck from "../components/project/ScreenDeck";
 
+import { phaseWeekRanges, scheduleStatus } from "../services/schedule";
 import { renderMarkdown } from "../services/markdown";
 import { resourceLink } from "../services/resources";
 import {
-  buildProgress, getChat, getProject, isBuildUnlocked, learningProgress, projectWeeks,
-  pushedProgress, skipLearning, togglePushed, toggleTask, unpushedDoneTasks, updateProject,
+  applyReplan, buildProgress, getChat, getProject, isBuildUnlocked, learningProgress, projectStart, projectWeeks,
+  pushedProgress, skipLearning, togglePushed, toggleTask, undoReplan, unpushedDoneTasks, updateProject,
 } from "../services/projects";
 import { primaryBtn, secondaryBtn } from "./ResultPage";
 import "./ResultPage.css";
@@ -314,7 +316,7 @@ const Datasets = ({ datasets }) => (
 );
 
 /** A roadmap task: checkbox, "How to do it" brief and a button to ask the AI mentor. */
-const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogglePushed }) => {
+const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogglePushed, overdue }) => {
   const how = task.how || [];
   const changes = task.changes || [];
   const hasBrief = how.length > 0 || changes.length > 0 || Boolean(task.done_when);
@@ -331,6 +333,11 @@ const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogg
           />
           <span className={`text-sm leading-relaxed ${checked ? "text-muted-foreground line-through decoration-muted-foreground/60" : "text-foreground"}`}>
             {task.text}
+            {overdue && (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 align-middle text-xs font-semibold text-accent">
+                <LuClock aria-hidden="true" className="h-3 w-3" /> Overdue
+              </span>
+            )}
           </span>
         </label>
         <button
@@ -402,7 +409,44 @@ const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogg
   );
 };
 
-const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => {
+const STATUS_PILL = {
+  ahead: { text: () => "Ahead of plan", className: "bg-success/10 text-success" },
+  on_track: { text: () => "On track", className: "bg-success/10 text-success" },
+  behind: { text: (s) => `Behind by ${s.behindBy} tasks`, className: "bg-accent/10 text-accent" },
+  far_behind: { text: (s) => `Behind by ${s.behindBy} tasks`, className: "bg-destructive/10 text-destructive" },
+};
+
+/** "Week X of N", on-track pill and the editable start date. */
+const ScheduleBar = ({ project, status, onStartChange }) => {
+  const pill = status.overdue
+    ? { text: () => "Project period over", className: "bg-muted text-muted-foreground" }
+    : STATUS_PILL[status.status];
+  const start = (projectStart(project) || "").slice(0, 10);
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <p className="font-semibold text-foreground">
+        Week {status.currentWeek} of {status.totalWeeks}
+        <span className={`ml-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${pill.className}`}>{pill.text(status)}</span>
+      </p>
+      <label className="no-print ml-auto flex items-center gap-2 text-muted-foreground">
+        Project start date
+        <input
+          type="date"
+          value={start}
+          onChange={(e) => e.target.value && onStartChange(new Date(`${e.target.value}T00:00:00`).toISOString())}
+          className="h-10 rounded-lg border border-input bg-card px-2 text-sm text-foreground"
+        />
+      </label>
+    </div>
+  );
+};
+
+const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onProjectChange }) => {
+  const [replanOpen, setReplanOpen] = useState(false);
+  const closeReplan = useCallback(() => setReplanOpen(false), []);
+  const status = scheduleStatus(project);
+  const ranges = phaseWeekRanges(project);
+  const canUndo = (project.planHistory || []).length > 0;
   const progress = buildProgress(project);
   const complete = progress.percent === 100;
   const pushedAll = pushedProgress(project);
@@ -426,9 +470,48 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => 
       >
         <span id="roadmap-title">{projectWeeks(project)}-week project tracker</span>
       </SectionHeading>
+      <ScheduleBar
+        project={project}
+        status={status}
+        onStartChange={(startedAt) => onProjectChange(updateProject(project.id, { startedAt }))}
+      />
       <div className="mb-4">
         <ProgressBar percent={progress.percent} label="Project progress" tone={complete ? "success" : "primary"} />
       </div>
+
+      {!complete && (status.status === "behind" || status.status === "far_behind") && (
+        <div className="no-print mb-4 flex flex-col gap-3 rounded-2xl border border-accent/30 bg-accent/10 p-4 sm:flex-row sm:items-center">
+          <LuTriangleAlert aria-hidden="true" className="h-5 w-5 shrink-0 text-accent" />
+          <p className="flex-1 text-sm font-semibold text-foreground">
+            You're {status.behindBy} tasks behind. Re-plan the remaining {status.weeksLeft} weeks?
+          </p>
+          <button type="button" className={primaryBtn} onClick={() => setReplanOpen(true)}>Re-plan now</button>
+        </div>
+      )}
+
+      <div className="no-print mb-4 flex flex-wrap gap-2">
+        {!complete && (
+          <button type="button" className={secondaryBtn} onClick={() => setReplanOpen(true)}>
+            <LuCalendarSync aria-hidden="true" className="h-4 w-4" /> Re-plan remaining weeks
+          </button>
+        )}
+        {canUndo && (
+          <button type="button" className={secondaryBtn} onClick={() => onProjectChange(undoReplan(project.id))}>
+            <LuUndo2 aria-hidden="true" className="h-4 w-4" /> Undo re-plan
+          </button>
+        )}
+      </div>
+      {replanOpen && (
+        <ReplanDialog
+          project={project}
+          weeksLeft={Math.max(1, status.weeksLeft)}
+          onClose={closeReplan}
+          onApply={(replan) => {
+            onProjectChange(applyReplan(project.id, replan));
+            setReplanOpen(false);
+          }}
+        />
+      )}
 
       <GitHubRepoBox
         repoUrl={project.repoUrl || ""}
@@ -463,8 +546,10 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => 
           const done = phase.tasks.filter((t) => project.done[t.id]).length;
           const phasePushed = phase.tasks.filter((t) => pushed[t.id]).length;
           const phaseComplete = done === phase.tasks.length;
+          const isCurrent = p === status.currentPhase && !status.overdue;
+          const isPast = status.overdue || ranges[p].to < status.currentWeek;
           return (
-            <li key={`${p}-${phase.weeks}-${phase.title}`} className="relative">
+            <li key={`${p}-${phase.weeks}-${phase.title}`} className={`relative ${isCurrent ? "rounded-2xl bg-primary/5 p-2 ring-1 ring-primary/30" : ""}`}>
               <span
                 aria-hidden="true"
                 className={`absolute -left-[33px] top-1 grid h-5 w-5 place-items-center rounded-full border-2 ${
@@ -480,6 +565,9 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => 
                   </span>
                 )}
                 <h3 className="text-base font-bold text-foreground">{phase.title}</h3>
+                {isCurrent && (
+                  <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">This week</span>
+                )}
                 <span className="text-xs tabular-nums text-muted-foreground">
                   {done}/{phase.tasks.length} done · {phasePushed}/{phase.tasks.length} pushed
                 </span>
@@ -496,6 +584,7 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange }) => 
                     chatCount={getChat(project, task.id).filter((m) => m.role === "user").length}
                     pushed={Boolean(pushed[task.id])}
                     onTogglePushed={() => onTogglePushed(task.id)}
+                    overdue={isPast && !project.done[task.id]}
                   />
                 ))}
               </ul>
@@ -610,6 +699,7 @@ const ProjectPage = () => {
           onAsk={setChatThread}
           onTogglePushed={(taskId) => setProject(togglePushed(project.id, taskId))}
           onRepoChange={(repoUrl) => setProject(updateProject(project.id, { repoUrl }))}
+          onProjectChange={(updated) => updated && setProject(updated)}
         />
       ),
     },

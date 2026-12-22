@@ -4,7 +4,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
-from typing import Callable, Optional, List, Dict, Literal
+from typing import Annotated, Callable, Optional, List, Dict, Literal
 from pathlib import Path
 import json
 import logging
@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 from prompt_builder import build_prompt, load_template
 from plan_builder import build_plan_prompt, load_plan_template, parse_plan
 from chat_builder import build_chat_messages
+from replan_builder import build_replan_prompt, load_replan_template, parse_replan
 
 # Load environment variables
 load_dotenv()
@@ -24,6 +25,7 @@ logger = logging.getLogger("fyg")
 # Load prompt template (v1 is kept in prompt/ for reference)
 prompt_template = load_template()
 plan_template = load_plan_template()
+replan_template = load_replan_template()
 
 # The only model the app uses. Clients cannot pick another one: any
 # model_name they send is ignored. Change it in .env (server-side) when a
@@ -111,6 +113,39 @@ class ChatRequest(BaseModel):
     task: str = Field("", max_length=600)
     task_context: str = Field("", max_length=3000)
     messages: List[ChatMessage] = Field(..., min_length=1, max_length=40)
+
+
+Short = lambda n: Field("", max_length=n)  # noqa: E731 - capped optional text
+
+
+class ReplanTask(BaseModel):
+    id: str = Field(..., min_length=1, max_length=60)
+    text: str = Field(..., min_length=1, max_length=240)
+    changes: List[str] = Field([], max_length=3)
+
+
+class ReplanPhase(BaseModel):
+    title: str = Short(100)
+    goal: str = Short(300)
+    weeks: str = Short(20)
+    tasks: List[ReplanTask] = Field(..., min_length=1, max_length=8)
+
+
+class ReplanRequest(BaseModel):
+    """Unfinished roadmap work to fit into the weeks that are left. No profile data."""
+    api_key: str
+    language: Literal["english", "hindi", "hinglish"] = "english"
+    duration_weeks: int = Field(14, ge=2, le=52)
+    current_week: int = Field(..., ge=1, le=52)
+    project_title: str = Short(200)
+    project_summary: str = Short(2000)
+    tech_stack: str = Short(1000)
+    done_tasks: List[Annotated[str, Field(max_length=240)]] = Field([], max_length=60)
+    remaining_phases: List[ReplanPhase] = Field(..., min_length=1, max_length=14)
+    student_note: str = Short(500)
+
+
+TaskLine = Annotated[str, Field(max_length=240)]
 
 
 port = int(os.getenv("PORT", "5000"))
@@ -265,6 +300,32 @@ def project_plan(data: PlanRequest):
     if plan is None:
         return error_response(502, "The AI did not return a usable plan. Please try again.")
     return {"success": True, "plan": plan, "model": model_name}
+
+
+@app.post("/project-replan")
+def project_replan(data: ReplanRequest):
+    """Re-scope the unfinished roadmap tasks into the weeks that are left."""
+    model_name = DEFAULT_MODEL
+    logger.info("Replan request: week=%s/%s phases=%s", data.current_week, data.duration_weeks, len(data.remaining_phases))
+    if not data.api_key or not data.api_key.strip():
+        return error_response(400, "API key is required")
+
+    from scripts.gemini_agent import UnifiedLLMModel
+
+    user_model = UnifiedLLMModel(model_name=model_name, api_key=data.api_key.strip())
+    remaining_ids = [t.id for ph in data.remaining_phases for t in ph.tasks]
+    current = min(data.current_week, data.duration_weeks)
+    replan = generate_json(
+        user_model,
+        build_replan_prompt(data, replan_template),
+        lambda text: parse_replan(text, remaining_ids, current, data.duration_weeks),
+        "project-replan",
+    )
+    if isinstance(replan, JSONResponse):
+        return replan
+    if replan is None:
+        return error_response(502, "The AI did not return a usable plan. Please try again.")
+    return {"success": True, "replan": replan, "model": model_name}
 
 
 @app.post("/project-chat")

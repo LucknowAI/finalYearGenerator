@@ -46,6 +46,18 @@ export const withTaskIds = (plan) => ({
   })),
 });
 
+let idCounter = 0;
+/** An id for a task created after the plan (e.g. by a re-plan), unique within the project. */
+export const newTaskId = (project) => {
+  const taken = new Set([...roadmapTaskIds(project), ...learningTaskIds(project)]);
+  let id;
+  do {
+    idCounter += 1;
+    id = `r-x-${Date.now().toString(36)}-${idCounter}`;
+  } while (taken.has(id));
+  return id;
+};
+
 /** When the student started (or plans to start) the project. */
 export const projectStart = (project) => project.startedAt || project.createdAt;
 
@@ -72,6 +84,7 @@ export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model
     chats: {},           // { threadId: [{ role, content }] } - mentor chatbot
     pushed: {},          // { taskId: true } - the student pushed this task to GitHub
     repoUrl: "",         // the student's GitHub repository, optional
+    planHistory: [],     // [{ savedAt, roadmap }] - roadmaps before a re-plan, newest last
   };
   const list = [project, ...read()].slice(0, MAX_PROJECTS);
   let saved = write(list);
@@ -161,6 +174,51 @@ export const unpushedDoneTasks = (project) =>
 
 export const unpushedDoneCount = (project) => unpushedDoneTasks(project).length;
 
+// ---- re-plan ----
+const MAX_HISTORY = 3;
+
+/**
+ * The roadmap after a re-plan (pure):
+ * 1. old phases that have done tasks stay, with only their done tasks;
+ * 2. the new phases follow;
+ * kept tasks reuse their old id (so pushed marks and chats stay attached),
+ * new tasks get a fresh id.
+ */
+export const mergeReplan = (project, replan) => {
+  const done = project.done || {};
+  const finished = (project.plan.roadmap || [])
+    .map((ph) => ({ ...ph, tasks: ph.tasks.filter((t) => done[t.id]) }))
+    .filter((ph) => ph.tasks.length > 0);
+  const added = replan.phases.map((ph) => ({
+    weeks: ph.weeks || "",
+    title: ph.title,
+    goal: ph.goal || "",
+    deliverable: ph.deliverable || "",
+    tasks: ph.tasks.map(({ keep_id: keepId, ...task }) => ({
+      ...task,
+      id: keepId || newTaskId(project),
+    })),
+  }));
+  return [...finished, ...added];
+};
+
+/** Apply a re-plan, saving the old roadmap so it can be undone. */
+export const applyReplan = (id, replan) => {
+  const project = getProject(id);
+  if (!project) return null;
+  const planHistory = [...(project.planHistory || []), { savedAt: new Date().toISOString(), roadmap: project.plan.roadmap }].slice(-MAX_HISTORY);
+  return updateProject(id, { plan: { ...project.plan, roadmap: mergeReplan(project, replan) }, planHistory });
+};
+
+/** Put back the roadmap from before the latest re-plan. */
+export const undoReplan = (id) => {
+  const project = getProject(id);
+  if (!project || !(project.planHistory || []).length) return project;
+  const history = project.planHistory.slice(0, -1);
+  const { roadmap } = project.planHistory[project.planHistory.length - 1];
+  return updateProject(id, { plan: { ...project.plan, roadmap }, planHistory: history });
+};
+
 export const deleteProject = (id) => write(read().filter((p) => p.id !== id));
 
 // ---- progress helpers ----
@@ -201,6 +259,33 @@ export const exportProjects = () =>
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isDate = (v) => typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v));
+const MAX_PLAN_HISTORY = 3;
+
+/** Only real roadmaps: phases with a title and tasks that each have an id and text. */
+const cleanRoadmap = (roadmap) => {
+  if (!Array.isArray(roadmap)) return null;
+  const phases = roadmap.slice(0, 30).filter((ph) => isObject(ph) && Array.isArray(ph.tasks)).map((ph) => ({
+    weeks: typeof ph.weeks === "string" ? ph.weeks.slice(0, 20) : "",
+    title: typeof ph.title === "string" ? ph.title.slice(0, 100) : "",
+    goal: typeof ph.goal === "string" ? ph.goal.slice(0, 300) : "",
+    deliverable: typeof ph.deliverable === "string" ? ph.deliverable.slice(0, 200) : "",
+    tasks: ph.tasks.slice(0, 20).filter((t) => isObject(t) && hasId(t) && typeof t.text === "string").map((t) => ({
+      id: t.id.slice(0, 60),
+      text: t.text.slice(0, 240),
+      how: Array.isArray(t.how) ? t.how.filter((x) => typeof x === "string").slice(0, 5) : [],
+      changes: Array.isArray(t.changes) ? t.changes.filter((x) => typeof x === "string").slice(0, 3) : [],
+      done_when: typeof t.done_when === "string" ? t.done_when.slice(0, 240) : "",
+    })),
+  }));
+  return phases.length ? phases : null;
+};
+
+const cleanPlanHistory = (v) =>
+  (Array.isArray(v) ? v : [])
+    .filter((h) => isObject(h) && isDate(h.savedAt))
+    .map((h) => ({ savedAt: h.savedAt, roadmap: cleanRoadmap(h.roadmap) }))
+    .filter((h) => h.roadmap)
+    .slice(-MAX_PLAN_HISTORY);
 
 const cleanDoneAt = (v, done) =>
   isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, d]) => done[k] && isDate(d))) : {};
@@ -250,6 +335,7 @@ const cleanProject = (p) => {
     pushed: trueKeys(p.pushed),
     // shown as a link, so only accept a GitHub address (no javascript: URLs)
     repoUrl: /^https:\/\/github\.com\//.test(str(p.repoUrl)) ? p.repoUrl : "",
+    planHistory: cleanPlanHistory(p.planHistory),
   };
 };
 
