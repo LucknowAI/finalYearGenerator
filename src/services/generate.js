@@ -141,6 +141,11 @@ export const requestVivaTurn = async (payload) => {
 export const requestUseCases = (payload) =>
   requestField(API_ENDPOINTS.USE_CASES, payload, "use_cases", (v) => isObj(v) && Array.isArray(v.actors) && Array.isArray(v.use_cases));
 
+/** Resume bullets, LinkedIn post and interview questions: { ok, kit } or { ok: false, error }. */
+export const requestCareerKit = (payload) =>
+  requestField(API_ENDPOINTS.CAREER_KIT, payload, "kit", (v) =>
+    isObj(v) && Array.isArray(v.resume_bullets) && isText(v.linkedin_post) && Array.isArray(v.interview_questions));
+
 /** AI polish for the weekly report; streams with onDelta. { ok, summary } or { ok: false, error }. */
 export const requestProgressReport = async (payload, { onDelta } = {}) => {
   const r = await post(API_ENDPOINTS.PROGRESS_REPORT, payload, onDelta);

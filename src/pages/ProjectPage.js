@@ -5,7 +5,7 @@ import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
   LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper,
-  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuNotebookPen, LuNetwork, LuCopy, LuCheck, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
+  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuNotebookPen, LuBriefcase, LuNetwork, LuCopy, LuCheck, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
 } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
 import ReplanDialog from "../components/project/ReplanDialog";
@@ -573,10 +573,15 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onPro
       )}
 
       {complete && (
-        <p aria-live="polite" className="mb-6 flex items-center gap-2 rounded-2xl bg-success/10 p-4 font-semibold text-success">
-          <LuPartyPopper aria-hidden="true" className="h-5 w-5" />
-          Project complete! Time to polish your report and prepare for the viva.
-        </p>
+        <div className="mb-6 flex flex-col gap-3 rounded-2xl bg-success/10 p-4 sm:flex-row sm:items-center">
+          <p aria-live="polite" className="flex flex-1 items-center gap-2 font-semibold text-success">
+            <LuPartyPopper aria-hidden="true" className="h-5 w-5" />
+            Project complete! Time to polish your report and prepare for the viva.
+          </p>
+          <Link to={`/project/${project.id}/career`} className={`no-print ${primaryBtn}`}>
+            <LuBriefcase aria-hidden="true" className="h-4 w-4" /> Get resume bullets
+          </Link>
+        </div>
       )}
 
       <ol className="relative space-y-5 border-l-2 border-border pl-6">
@@ -822,6 +827,9 @@ const ProjectPage = () => {
           </Link>
           <Link to={`/project/${project.id}/report`} className={secondaryBtn}>
             <LuNotebookPen aria-hidden="true" className="h-4 w-4" /> Weekly report
+          </Link>
+          <Link to={`/project/${project.id}/career`} className={secondaryBtn}>
+            <LuBriefcase aria-hidden="true" className="h-4 w-4" /> Project to job
           </Link>
         </nav>
       </div>

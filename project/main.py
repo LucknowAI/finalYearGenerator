@@ -13,6 +13,7 @@ import litellm
 from dotenv import load_dotenv
 from prompt_builder import build_prompt, load_template
 from plan_builder import build_plan_prompt, load_plan_template, parse_plan
+import career_builder
 from chat_builder import build_chat_messages
 from replan_builder import build_replan_prompt, load_replan_template, parse_replan
 import novelty_builder
@@ -33,6 +34,7 @@ replan_template = load_replan_template()
 viva_template = load_viva_template()
 usecase_template = load_usecase_template()
 report_template = load_report_template()
+career_template = career_builder.load_career_template()
 novelty_queries_template = novelty_builder.load_template(novelty_builder.QUERIES_TEMPLATE_PATH)
 novelty_template = novelty_builder.load_template(novelty_builder.NOVELTY_TEMPLATE_PATH)
 
@@ -213,6 +215,15 @@ class ProgressReportRequest(BaseModel):
     github_commits: Optional[int] = Field(None, ge=0, le=100000)
     blockers: str = Short(1000)
     notes: str = Short(1000)
+
+
+class CareerKitRequest(BaseModel):
+    """Completed work only - no profile fields and no planned tasks."""
+    api_key: str
+    language: Literal["english", "hindi", "hinglish"] = "english"
+    project_title: str = Short(200)
+    completed: List[TaskLine] = Field(..., min_length=1, max_length=100)
+    finished: bool = False
 
 
 class NoveltyRequest(BaseModel):
@@ -495,6 +506,42 @@ def progress_report(data: ProgressReportRequest, request: Request):
     if not text:
         return error_response(502, EMPTY_REPLY)
     return {"success": True, "summary": text, "model": model_name}
+
+
+@app.post("/career-kit")
+def career_kit(data: CareerKitRequest):
+    """Resume bullets, a LinkedIn post and interview questions from completed tasks."""
+    model_name = DEFAULT_MODEL
+    logger.info("Career kit request: completed=%s finished=%s", len(data.completed), data.finished)
+    if not data.api_key or not data.api_key.strip():
+        return error_response(400, "API key is required")
+
+    from scripts.gemini_agent import UnifiedLLMModel
+
+    user_model = UnifiedLLMModel(model_name=model_name, api_key=data.api_key.strip())
+    prompt = career_builder.build_career_prompt(data, career_template)
+    kit = generate_json(
+        user_model,
+        prompt,
+        lambda text: career_builder.parse_career_kit(text, data.project_title, data.completed),
+        "career-kit",
+    )
+    if isinstance(kit, JSONResponse):
+        return kit
+    if kit is None:
+        return error_response(502, "The AI could not write this from your completed tasks. Please try again.")
+
+    questions = kit["interview_questions"]
+    if len(questions) < career_builder.MIN_QUESTIONS:
+        more = generate_json(
+            user_model,
+            career_builder.build_more_questions_prompt(prompt, questions),
+            lambda text: career_builder.parse_more_questions(text, data.project_title, data.completed),
+            "career-kit questions",
+        )
+        if isinstance(more, list):  # if this fails, the student still gets the kit
+            kit["interview_questions"] = career_builder.merge_questions(questions, more)
+    return {"success": True, "kit": kit, "model": model_name}
 
 
 @app.post("/novelty-check")
