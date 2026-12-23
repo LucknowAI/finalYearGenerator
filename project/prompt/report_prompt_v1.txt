@@ -1,0 +1,35 @@
+You are helping a final year computer science student write a short, professional progress update for their faculty guide.
+
+## Facts (use ONLY these)
+Project: <<TITLE>>
+Week <<WEEK>> of <<TOTAL>>
+Progress: <<PROGRESS>>
+<<GITHUB>>
+Completed this period:
+<<COMPLETED>>
+
+In progress:
+<<IN_PROGRESS>>
+
+Planned for next week:
+<<NEXT_WEEK>>
+
+Overdue:
+<<OVERDUE>>
+
+Blockers (student's own words):
+<<BLOCKERS>>
+
+Notes from the student:
+<<NOTES>>
+
+## Write
+1. One paragraph of 3-5 sentences on this week's progress.
+2. A short "Plan for next week" list (Markdown bullets).
+3. If there are blockers, one line starting "Support needed:" that keeps the student's own words.
+
+## Rules
+- Use only the facts above. Never invent progress, numbers, metrics, results or dates.
+- If little was completed, say so plainly and politely.
+- No greeting, no sign-off, no names, no URLs.
+- Write in <<LANGUAGE>>. Keep technical terms in English.

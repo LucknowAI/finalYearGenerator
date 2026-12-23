@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>ArXiv Query</title>
+  <entry>
+    <id>http://arxiv.org/abs/1604.03169v1</id>
+    <published>2016-04-11T21:26:50Z</published>
+    <title>Using Deep Learning for Image-Based
+      Plant Disease Detection</title>
+    <summary>We train a deep convolutional neural network to identify 14 crop species.</summary>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2001.00001v1</id>
+    <published>2020-01-01T00:00:00Z</published>
+    <title>plant disease detection using deep CNN</title>
+    <summary>Duplicate title of the Semantic Scholar paper.</summary>
+  </entry>
+</feed>

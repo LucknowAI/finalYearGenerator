@@ -4,6 +4,10 @@ import ResultPage from "./pages/ResultPage";
 import HistoryPage from "./pages/HistoryPage";
 import ProjectPage from "./pages/ProjectPage";
 import ProjectsPage from "./pages/ProjectsPage";
+import VivaPage from "./pages/VivaPage";
+import ReportPage from "./pages/ReportPage";
+import CareerPage from "./pages/CareerPage";
+import SharedReportPage from "./pages/SharedReportPage";
 import AppHeader from "./components/layout/AppHeader";
 import { ThemeModeProvider } from "./hooks/useTheme";
 
@@ -25,6 +29,10 @@ const App = () => {
 						<Route path="/history" element={<HistoryPage />} />
 						<Route path="/projects" element={<ProjectsPage />} />
 						<Route path="/project/:id" element={<ProjectPage />} />
+						<Route path="/project/:id/viva" element={<VivaPage />} />
+						<Route path="/project/:id/report" element={<ReportPage />} />
+						<Route path="/project/:id/career" element={<CareerPage />} />
+						<Route path="/report/view" element={<SharedReportPage />} />
 					</Routes>
 				</main>
 			</div>
