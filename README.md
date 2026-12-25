@@ -2,7 +2,7 @@
 
 A web app that suggests **personalised final-year project ideas** for computer science students.
 The student fills in a short multi-step form (skills, interests, career goals, preferences) and an
-AI model (Google Gemini by default, via [LiteLLM](https://github.com/BerriAI/litellm)) returns
+AI model (Google Gemini Helium, via [LiteLLM](https://github.com/BerriAI/litellm)) returns
 project recommendations with a tech stack, a week-by-week roadmap sized to the time they have,
 challenges and datasets.
 
@@ -15,7 +15,7 @@ answers and sends it to a pre-trained LLM using the **student's own API key**.
 - Personalised prompt built from **all** of the student's answers
 - Choose **1 detailed plan or 3 options**, **difficulty** (easy / medium / hard) and **language** (English / Hindi / Hinglish)
 - **Project duration** (4 to 36 weeks): ideas and roadmaps are sized to the time the student has
-- Optional custom model name (any LiteLLM model)
+- Always uses one model (Gemini Helium), set on the server
 - **Start a project**: skill-gap learning tasks, architecture and a week-by-week tracker
 - Every roadmap task has a **"How to do it" brief**: steps, possible changes and when it is done
 - **AI mentor chatbot** for doubts about the whole project or one task (chats are saved in the browser)
@@ -89,7 +89,7 @@ By default the frontend talks to `http://localhost:5000`. To use another backend
 | Variable | Default | Purpose |
 |---|---|---|
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated CORS origins |
-| `DEFAULT_MODEL` | `gemini/gemini-3.8-flash` | Model used when the form leaves "AI Model" empty. Change this when a provider retires a model. |
+| `DEFAULT_MODEL` | `gemini/gemini-helium` | The only model the app uses; clients cannot choose another. Change this when a provider retires a model. |
 | `SHOW_API_DOCS` | `false` | `true` enables `/docs` |
 | `PORT` | `5000` | Port when running `python main.py` |
 
@@ -112,7 +112,6 @@ pytest
 ```json
 {
   "api_key": "your-key",
-  "model_name": null,
   "num_ideas": 3,
   "difficulty": "medium",
   "language": "english",

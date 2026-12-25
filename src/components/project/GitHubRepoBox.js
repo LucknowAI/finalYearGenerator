@@ -1,15 +1,17 @@
 import React, { useState } from "react";
 import { LuCircleAlert, LuExternalLink, LuGithub, LuPencil } from "react-icons/lu";
 import { normalizeRepoUrl } from "../../services/projects";
+import RepoActivity from "./RepoActivity";
 
 /**
  * The student's GitHub repository for this project (optional), plus how many
  * roadmap tasks they have marked as pushed to it.
  */
-const GitHubRepoBox = ({ repoUrl, pushed, onSave }) => {
+const GitHubRepoBox = ({ repoUrl, pushed, onSave, project, onProjectChange }) => {
   const [editing, setEditing] = useState(!repoUrl);
   const [value, setValue] = useState(repoUrl);
   const [error, setError] = useState("");
+  const [hintSeen, setHintSeen] = useState(() => Boolean(window.localStorage.getItem("fyg.tagHint")));
 
   const save = (e) => {
     e.preventDefault();
@@ -88,9 +90,20 @@ const GitHubRepoBox = ({ repoUrl, pushed, onSave }) => {
           {error}
         </p>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">
-        After you commit and push a task's code, click “Not pushed” on that task to mark it as pushed.
-      </p>
+      {repoUrl && !editing && !hintSeen ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Add a task's tag to your commit message, e.g. <code>git commit -m "#T3-2 add login API"</code>, and the task gets
+          linked automatically.{" "}
+          <button type="button" className="underline" onClick={() => { window.localStorage.setItem("fyg.tagHint", "1"); setHintSeen(true); }}>
+            Got it
+          </button>
+        </p>
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground">
+          After you commit and push a task's code, click “Not pushed” on that task to mark it as pushed.
+        </p>
+      )}
+      {repoUrl && !editing && project && <RepoActivity project={project} onProjectChange={onProjectChange} />}
     </div>
   );
 };

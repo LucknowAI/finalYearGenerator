@@ -51,9 +51,6 @@ export const buildPayload = (formData) => {
 
   return {
     api_key: text(f.key),
-    // Empty -> the backend uses its DEFAULT_MODEL from .env
-    model_name: text(f.modelName) || null,
-
     num_ideas: numIdeas,
     difficulty: f.resultDifficulty || DEFAULT_RESULT_SETTINGS.resultDifficulty,
     language: f.resultLanguage || DEFAULT_RESULT_SETTINGS.resultLanguage,

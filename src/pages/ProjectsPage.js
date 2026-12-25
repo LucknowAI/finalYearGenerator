@@ -1,15 +1,40 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { LuChevronRight, LuFolderKanban, LuRocket, LuTrash2 } from "react-icons/lu";
+import { LuChevronRight, LuDownload, LuFolderKanban, LuRocket, LuTrash2, LuUpload } from "react-icons/lu";
 import {
-  buildProgress, deleteProject, isBuildUnlocked, learningProgress, listProjects,
+  buildProgress, deleteProject, exportProjects, importProjects, isBuildUnlocked, learningProgress, listProjects,
 } from "../services/projects";
-import { primaryBtn } from "./ResultPage";
+import { primaryBtn, secondaryBtn } from "./ResultPage";
+
+const downloadBackup = () => {
+  const url = URL.createObjectURL(new Blob([exportProjects()], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `fyg-projects-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+};
 
 /** All projects the student has started, with their progress. */
 const ProjectsPage = () => {
   const [projects, setProjects] = useState(listProjects);
   const [confirmId, setConfirmId] = useState(null);
+  const [notice, setNotice] = useState(null); // { ok, text } after an import
+  const fileRef = useRef(null);
+
+  const handleImport = async (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = ""; // let the same file be picked again
+    if (!file) return;
+    const result = importProjects(await file.text());
+    if (result.ok) {
+      setProjects(listProjects());
+      const replaced = result.replaced ? ` (${result.replaced} updated)` : "";
+      setNotice({ ok: true, text: `Imported ${result.imported} project${result.imported === 1 ? "" : "s"}${replaced}.` });
+    } else {
+      setNotice({ ok: false, text: result.error });
+    }
+  };
 
   const handleDelete = (id) => {
     if (confirmId !== id) {
@@ -27,7 +52,33 @@ const ProjectsPage = () => {
         <LuFolderKanban aria-hidden="true" className="h-8 w-8 text-primary dark:text-heading" />
         My projects
       </h1>
-      <p className="mb-6 text-sm text-muted-foreground">Projects you started, with your learning and build progress. Saved in this browser.</p>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Projects you started, with your learning and build progress. Saved in this browser only, so download a backup
+        before clearing your browser or switching laptops.
+      </p>
+
+      <div className="mb-6 flex flex-wrap gap-2">
+        <button type="button" className={secondaryBtn} onClick={downloadBackup} disabled={projects.length === 0}>
+          <LuDownload aria-hidden="true" className="h-4 w-4" /> Download backup
+        </button>
+        <button type="button" className={secondaryBtn} onClick={() => fileRef.current && fileRef.current.click()}>
+          <LuUpload aria-hidden="true" className="h-4 w-4" /> Import backup
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          aria-label="Choose a project backup file"
+          onChange={handleImport}
+        />
+      </div>
+
+      {notice && (
+        <p role={notice.ok ? "status" : "alert"} className={`mb-4 text-sm font-medium ${notice.ok ? "text-success" : "text-destructive"}`}>
+          {notice.text}
+        </p>
+      )}
 
       {projects.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center">

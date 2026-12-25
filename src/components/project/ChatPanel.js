@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { LuBot, LuCircleAlert, LuKeyRound, LuSend, LuTrash2, LuX } from "react-icons/lu";
+import { LuBot, LuCircleAlert, LuSend, LuTrash2, LuX } from "react-icons/lu";
 import { renderMarkdown } from "../../services/markdown";
 import { requestProjectChat } from "../../services/generate";
 import { getChat, projectWeeks, saveChat } from "../../services/projects";
-import { getApiKey, getModelName, setSessionKey } from "../../services/session";
+import { getApiKey } from "../../services/session";
+import ApiKeyForm from "../common/ApiKeyForm";
 
 const TASK_SUGGESTIONS = [
   "Explain this task step by step",
@@ -42,11 +43,11 @@ export const taskContext = (task, phase) => {
  * Messages are saved with the project, so the conversation survives a refresh.
  */
 const ChatPanel = ({ project, thread, onClose, onProjectChange }) => {
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(thread.initialInput || "");
   const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState(""); // the reply as it streams in
   const [error, setError] = useState("");
   const [hasKey, setHasKey] = useState(() => Boolean(getApiKey()));
-  const [keyInput, setKeyInput] = useState("");
   const inputRef = useRef(null);
   const listRef = useRef(null);
 
@@ -65,7 +66,7 @@ const ChatPanel = ({ project, thread, onClose, onProjectChange }) => {
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [messages.length, busy]);
+  }, [messages.length, busy, draft]);
 
   const send = async (text) => {
     const question = (text || "").trim();
@@ -83,7 +84,6 @@ const ChatPanel = ({ project, thread, onClose, onProjectChange }) => {
 
     const result = await requestProjectChat({
       api_key: apiKey,
-      model_name: getModelName(),
       language: project.language || "english",
       duration_weeks: projectWeeks(project),
       project_title: project.title,
@@ -92,8 +92,9 @@ const ChatPanel = ({ project, thread, onClose, onProjectChange }) => {
       task: task ? task.text : "",
       task_context: taskContext(task, thread.phase).slice(0, 3000),
       messages: history,
-    });
+    }, { onDelta: setDraft });
     setBusy(false);
+    setDraft("");
 
     if (result.ok) {
       onProjectChange(saveChat(project.id, thread.id, [...history, { role: "assistant", content: result.reply }]));
@@ -197,7 +198,20 @@ const ChatPanel = ({ project, thread, onClose, onProjectChange }) => {
             )
           )}
 
-          {busy && (
+          {busy && draft && (
+            <div className="flex gap-2">
+              <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary dark:text-heading">
+                <LuBot aria-hidden="true" className="h-4 w-4" />
+              </span>
+              <div
+                aria-busy="true"
+                className="markdown-body chat-markdown min-w-0 max-w-[90%] rounded-2xl rounded-tl-md border border-border bg-card px-4 py-2.5 text-sm"
+                dangerouslySetInnerHTML={{ __html: renderMarkdown(draft) }}
+              />
+            </div>
+          )}
+
+          {busy && !draft && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
               <span className="flex gap-1" aria-hidden="true">
                 <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
@@ -251,39 +265,13 @@ const ChatPanel = ({ project, thread, onClose, onProjectChange }) => {
             </button>
           </form>
         ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!keyInput.trim()) return;
-              setSessionKey(keyInput);
-              setKeyInput("");
-              setHasKey(true);
-            }}
+          <ApiKeyForm
+            id="chat-key"
+            label="Enter your API key to chat"
+            inputRef={inputRef}
+            onSaved={() => setHasKey(true)}
             className="border-t border-border p-4"
-          >
-            <label htmlFor="chat-key" className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
-              <LuKeyRound aria-hidden="true" className="h-4 w-4" /> Enter your API key to chat
-            </label>
-            <p className="mb-2 text-xs text-muted-foreground">Kept only in this tab's memory, never saved.</p>
-            <div className="flex gap-2">
-              <input
-                ref={inputRef}
-                id="chat-key"
-                type="password"
-                autoComplete="off"
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                className="block h-11 flex-1 rounded-xl border border-input bg-card px-3.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
-              />
-              <button
-                type="submit"
-                disabled={!keyInput.trim()}
-                className="inline-flex h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
-              >
-                Start
-              </button>
-            </div>
-          </form>
+          />
         )}
       </aside>
     </div>

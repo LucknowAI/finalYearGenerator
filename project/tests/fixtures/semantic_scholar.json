@@ -1,0 +1,6 @@
+{"total": 2, "data": [
+  {"paperId": "p1", "title": "Plant Disease Detection Using Deep CNN", "year": 2019, "venue": "IEEE Access", "citationCount": 812,
+   "url": "https://www.semanticscholar.org/paper/p1", "abstract": "We train a CNN on   PlantVillage\n images."},
+  {"paperId": "p2", "title": "Leaf phishing", "year": 2020, "venue": "", "citationCount": 1,
+   "url": "https://evil.example.com/paper/p2", "abstract": "bad domain"}
+]}

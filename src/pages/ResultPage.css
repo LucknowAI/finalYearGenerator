@@ -37,6 +37,7 @@
   text-decoration: underline; text-underline-offset: 3px;
 }
 .dark .markdown-body a { color: rgb(var(--c-heading)); }
+.dark .markdown-body pre { background: rgb(var(--c-muted)); }
 .markdown-body code {
   background: rgb(var(--c-muted)); padding: 0.1rem 0.4rem; border-radius: 0.375rem; font-size: 0.9em;
 }
@@ -69,4 +70,56 @@
   .markdown-body h1, .markdown-body h2, .markdown-body h3 { color: #1e1b4b !important; }
   .markdown-body h2 { background: none !important; padding-left: 0.5rem !important; break-after: avoid; }
   .markdown-body li, .markdown-body p { break-inside: avoid; }
+}
+
+/* ---- Section cards on the result page ---- */
+.markdown-compact { font-size: 0.95rem; line-height: 1.7; }
+.markdown-compact > * { max-width: none; }
+.markdown-compact > :last-child { margin-bottom: 0; }
+.markdown-compact h3, .markdown-compact h4 {
+  font-size: 0.95rem; font-weight: 700; margin: 1.25rem 0 0.4rem; color: rgb(var(--c-heading));
+}
+.markdown-compact > h3:first-child, .markdown-compact > h4:first-child { margin-top: 0; }
+
+/* "Why it fits you", "Learning outcomes": a list of ticks */
+.md-checks ul { list-style: none; padding-left: 0; }
+.md-checks li { position: relative; padding-left: 1.9rem; margin: 0.55rem 0; }
+.md-checks li::before {
+  content: "✓"; position: absolute; left: 0; top: 0.1rem;
+  display: grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 800;
+  background: rgb(var(--c-success) / 0.15); color: rgb(var(--c-success));
+}
+
+/* Roadmap: a vertical timeline (works for list items and "### Week" headings) */
+.md-timeline { position: relative; padding-left: 1.6rem; }
+.md-timeline::before {
+  content: ""; position: absolute; left: 0.45rem; top: 0.4rem; bottom: 0.4rem;
+  width: 2px; background: rgb(var(--c-border));
+}
+.md-timeline > ul, .md-timeline > ol { list-style: none; padding-left: 0; }
+.md-timeline > ul > li, .md-timeline > ol > li, .md-timeline > h3, .md-timeline > h4 {
+  position: relative; margin: 0 0 0.9rem;
+}
+.md-timeline > ul > li::before, .md-timeline > ol > li::before, .md-timeline > h3::before, .md-timeline > h4::before {
+  content: ""; position: absolute; left: -1.5rem; top: 0.45rem;
+  width: 0.8rem; height: 0.8rem; border-radius: 999px;
+  background: rgb(var(--c-card)); border: 3px solid rgb(var(--c-primary));
+}
+.md-timeline > h3, .md-timeline > h4 { margin-top: 1.25rem; }
+.md-timeline > h3 + ul, .md-timeline > h4 + ul { list-style: disc; padding-left: 1.2rem; }
+.md-timeline > ul > li > strong:first-child, .md-timeline > ol > li > strong:first-child { color: rgb(var(--c-heading)); }
+
+/* Challenges: each item as a soft callout */
+.md-callouts > ul, .md-callouts > ol { list-style: none; padding-left: 0; display: grid; gap: 0.6rem; }
+.md-callouts > ul > li, .md-callouts > ol > li {
+  margin: 0; padding: 0.75rem 1rem; border-radius: 0.75rem;
+  background: rgb(var(--c-accent) / 0.06); border-left: 3px solid rgb(var(--c-accent));
+}
+.md-callouts li ul { margin: 0.35rem 0 0; }
+
+@media print {
+  .idea-detail[hidden] { display: block !important; margin-top: 2rem; }
+  .shadow-card { box-shadow: none !important; }
+  section, aside { break-inside: avoid; }
 }

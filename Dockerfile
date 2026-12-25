@@ -1,10 +1,12 @@
 # -------- Build Stage --------
-FROM node:25-alpine AS build
+# Node 24 is an LTS line (odd-numbered majors like 25 are short-lived)
+FROM node:24-alpine AS build
 
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm install
+# npm ci installs exactly what package-lock.json pins, and fails if it is out of date
+COPY package.json package-lock.json ./
+RUN npm ci
 
 COPY . .
 RUN npm run build

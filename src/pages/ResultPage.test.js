@@ -14,31 +14,75 @@ const renderAt = (entry) =>
 
 beforeEach(() => window.localStorage.clear());
 
-test("shows each idea as a card with a Start button, plus the action buttons", () => {
+test("compares the ideas, highlights our pick and shows its full plan", () => {
   const entry = addHistoryEntry({
     markdown: [
       "# Project Options",
       "## Option 1: Crop Doctor",
-      "text 1",
+      "**Difficulty:** Medium",
+      "**In one line:** Spot crop diseases from leaf photos.",
+      "**Key tech:** Python, TensorFlow, Flask",
+      "### Why This Fits You",
+      "- you like agriculture",
+      "### 14-Week Roadmap",
+      "- Weeks 1-4: data",
       "## Option 2: Campus Navigator",
-      "text 2",
+      "**Difficulty:** Easy",
+      "### Why This Fits You",
+      "- you like maps",
       "## My Recommendation",
-      "Option 1",
+      "**Best pick:** Option 2",
+      "It is the easiest to finish.",
     ].join("\n"),
     settings: "3 options · medium · english",
   });
   renderAt(`/result?id=${entry.id}`);
 
-  expect(screen.getByRole("heading", { name: "Crop Doctor" })).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Campus Navigator" })).toBeInTheDocument();
-  expect(screen.getAllByRole("button", { name: /start this project/i })).toHaveLength(2);
-  expect(screen.getByText("Option 1")).toBeInTheDocument(); // recommendation still shown
+  expect(screen.getByRole("heading", { level: 1, name: /2 project ideas/i })).toBeInTheDocument();
+  // Both ideas in the comparison, with pitch and tech chips.
+  const crop = screen.getByRole("button", { name: /crop doctor/i });
+  expect(crop).toHaveTextContent("Spot crop diseases from leaf photos.");
+  expect(crop).toHaveTextContent("TensorFlow");
+  expect(screen.getByRole("button", { name: /campus navigator/i })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(/our recommendation: campus navigator/i)).toBeInTheDocument();
+  expect(screen.getByText("It is the easiest to finish.")).toBeInTheDocument();
+
+  // The recommended idea's plan is shown first; switching shows the other one.
+  expect(screen.getByRole("heading", { level: 2, name: "Campus Navigator" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { level: 2, name: "Crop Doctor" })).not.toBeInTheDocument();
+  fireEvent.click(crop);
+  expect(screen.getByRole("heading", { level: 2, name: "Crop Doctor" })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "14-Week Roadmap" })).toHaveTextContent("Weeks 1-4: data");
+  expect(screen.getAllByRole("button", { name: /start this project/i })).toHaveLength(1);
 
   expect(screen.getByRole("button", { name: /download as markdown/i })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /copy to clipboard/i })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /save as pdf/i })).toBeInTheDocument();
   // No in-memory request yet, so regenerate is disabled.
   expect(screen.getByRole("button", { name: /regenerate/i })).toBeDisabled();
+});
+
+test("a single plan shows its sections as cards", () => {
+  const entry = addHistoryEntry({
+    markdown: [
+      "# Project Recommendation",
+      "## 1. Project Title",
+      "Smart Irrigation",
+      "**Difficulty:** Hard",
+      "## 2. Why This Fits You",
+      "- you like IoT",
+      "## 3. Executive Summary",
+      "Saves water.",
+      "## 4. Technical Architecture",
+      "- Core: Python, MQTT",
+    ].join("\n"),
+  });
+  renderAt(`/result?id=${entry.id}`);
+  expect(screen.getByRole("heading", { level: 1, name: /your project plan/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 2, name: "Smart Irrigation" })).toBeInTheDocument();
+  expect(screen.getByText("Hard")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Why This Fits You" })).toHaveTextContent("you like IoT");
+  expect(screen.queryByRole("region", { name: "Project Title" })).not.toBeInTheDocument();
 });
 
 test("Start asks for the API key when it is not in memory", () => {

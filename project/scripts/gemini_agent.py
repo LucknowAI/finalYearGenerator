@@ -1,6 +1,8 @@
 import litellm
 from litellm import completion, acompletion
+import logging
 import os
+import time
 from typing import Optional, Dict, Any, List
 from dotenv import load_dotenv
 load_dotenv()
@@ -8,6 +10,22 @@ load_dotenv()
 # Newer models (e.g. gemini-3.x) reject params like temperature/top_p.
 # Drop unsupported params instead of failing the whole request.
 litellm.drop_params = True
+
+logger = logging.getLogger(__name__)
+
+# Seconds to wait before each retry when the provider is overloaded (HTTP 503).
+OVERLOAD_RETRY_DELAYS = (2, 5)
+
+
+def wait_before_retry(attempt: int) -> bool:
+    """Sleep before the next attempt; False when no retries are left."""
+    if attempt >= len(OVERLOAD_RETRY_DELAYS):
+        return False
+    delay = OVERLOAD_RETRY_DELAYS[attempt]
+    logger.warning("Model overloaded, retrying in %ss", delay)
+    time.sleep(delay)
+    return True
+
 
 class UnifiedLLMModel:
     """
@@ -24,7 +42,7 @@ class UnifiedLLMModel:
     
     def __init__(
         self,
-        model_name: str = "gemini/gemini-3.8-flash",
+        model_name: str = "gemini/gemini-helium",
         api_key: Optional[str] = os.getenv("GOOGLE_API_KEY"),
         temperature: float = 0.0,
         max_tokens: int = 30720,
@@ -80,27 +98,31 @@ class UnifiedLLMModel:
         """
         messages = self._prepare_messages(prompts)
         
-        try:
-            response = completion(
-                model=self.model_name,
-                messages=messages,
-                temperature=self.temperature,
-                max_tokens=self.max_tokens,
-                top_p=self.top_p,
-                api_key=self.api_key,
-                **self.additional_params
-            )
+        attempt = 0
+        while True:
+            try:
+                response = completion(
+                    model=self.model_name,
+                    messages=messages,
+                    temperature=self.temperature,
+                    max_tokens=self.max_tokens,
+                    top_p=self.top_p,
+                    api_key=self.api_key,
+                    **self.additional_params
+                )
+                break
+            except litellm.ServiceUnavailableError:
+                if not wait_before_retry(attempt):
+                    raise
+                attempt += 1
             
-            # Create a response object with .text attribute for backward compatibility
-            class Response:
-                def __init__(self, content):
-                    self.text = content
-                    self.content = content
+        # Create a response object with .text attribute for backward compatibility
+        class Response:
+            def __init__(self, content):
+                self.text = content
+                self.content = content
             
-            return Response(response.choices[0].message.content)
-        
-        except Exception as e:
-            raise Exception(f"Error generating content with {self.model_name}: {str(e)}")
+        return Response(response.choices[0].message.content)
     
     def generate_content_with_stream(self, prompt):
         """
@@ -111,24 +133,31 @@ class UnifiedLLMModel:
         """
         messages = self._prepare_messages(prompt)
         
-        try:
-            response = completion(
-                model=self.model_name,
-                messages=messages,
-                temperature=self.temperature,
-                max_tokens=self.max_tokens,
-                top_p=self.top_p,
-                api_key=self.api_key,
-                stream=True,
-                **self.additional_params
-            )
-            
-            for chunk in response:
-                if chunk.choices[0].delta.content is not None:
-                    yield chunk.choices[0].delta.content
-        
-        except Exception as e:
-            raise Exception(f"Error streaming content with {self.model_name}: {str(e)}")
+        attempt = 0
+        started = False
+        while True:
+            try:
+                response = completion(
+                    model=self.model_name,
+                    messages=messages,
+                    temperature=self.temperature,
+                    max_tokens=self.max_tokens,
+                    top_p=self.top_p,
+                    api_key=self.api_key,
+                    stream=True,
+                    **self.additional_params
+                )
+                for chunk in response:
+                    # the last chunk can carry only usage data and no choices
+                    if chunk.choices and chunk.choices[0].delta.content:
+                        started = True
+                        yield chunk.choices[0].delta.content
+                return
+            except litellm.ServiceUnavailableError:
+                # Restarting after text was sent would repeat it to the reader.
+                if started or not wait_before_retry(attempt):
+                    raise
+                attempt += 1
     
     async def agenerate_content(self, prompts):
         """
@@ -139,26 +168,22 @@ class UnifiedLLMModel:
         """
         messages = self._prepare_messages(prompts)
         
-        try:
-            response = await acompletion(
-                model=self.model_name,
-                messages=messages,
-                temperature=self.temperature,
-                max_tokens=self.max_tokens,
-                top_p=self.top_p,
-                api_key=self.api_key,
-                **self.additional_params
-            )
+        response = await acompletion(
+            model=self.model_name,
+            messages=messages,
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
+            top_p=self.top_p,
+            api_key=self.api_key,
+            **self.additional_params
+        )
             
-            class Response:
-                def __init__(self, content):
-                    self.text = content
-                    self.content = content
+        class Response:
+            def __init__(self, content):
+                self.text = content
+                self.content = content
             
-            return Response(response.choices[0].message.content)
-        
-        except Exception as e:
-            raise Exception(f"Error generating content with {self.model_name}: {str(e)}")
+        return Response(response.choices[0].message.content)
 
 
 # Alias for backward compatibility
