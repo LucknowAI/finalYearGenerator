@@ -38,7 +38,7 @@ const ChoiceChips = ({ label, name, options, value, onChange, required, helpText
                   clear(option.value);
                 }
               }}
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-full border font-medium transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary/40 focus-within:ring-offset-2 ${pad} ${
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border font-medium transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary/40 focus-within:ring-offset-2 ${pad} ${
                 checked
                   ? "border-primary bg-primary text-primary-foreground shadow-sm"
                   : error

@@ -10,14 +10,14 @@ const SharedReportPage = () => {
   const [result] = useState(() => decodeReport(window.location.hash));
   if (!result.ok) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+      <div className="max-w-xl">
         <p role="alert" className="text-lg font-semibold">This link is broken or incomplete. Ask the student to share it again.</p>
       </div>
     );
   }
   const { data } = result;
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="max-w-3xl">
       <div className="no-print mb-6 flex flex-wrap items-center gap-3 rounded-2xl bg-muted p-3 text-sm">
         <span className="flex-1">
           Shared progress report · read only

@@ -53,7 +53,7 @@ const GitHubRepoBox = ({ repoUrl, pushed, onSave, project, onProjectChange }) =>
             placeholder="https://github.com/your-name/your-project (optional)"
             aria-invalid={Boolean(error) || undefined}
             aria-describedby={error ? "repo-url-error" : undefined}
-            className="block h-11 flex-1 rounded-xl border border-input bg-card px-3.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
+            className="block h-11 w-full shrink-0 rounded-xl sm:w-auto sm:flex-1 border border-input bg-card px-3.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
           />
           <button
             type="submit"

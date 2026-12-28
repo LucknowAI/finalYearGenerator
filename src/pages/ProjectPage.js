@@ -5,9 +5,10 @@ import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
   LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper,
-  LuRocket, LuShuffle, LuSkipForward, LuWorkflow, LuNotebookPen, LuBriefcase, LuNetwork, LuCopy, LuCheck, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
+  LuShuffle, LuSkipForward, LuWorkflow, LuNotebookPen, LuBriefcase, LuNetwork, LuCopy, LuCheck, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
 } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
+import FolderTree from "../components/project/FolderTree";
 import ReplanDialog from "../components/project/ReplanDialog";
 import NoveltyPanel from "../components/project/NoveltyPanel";
 import ScreenDeck from "../components/project/ScreenDeck";
@@ -27,8 +28,8 @@ import "./ResultPage.css";
 const DiagramsPanel = lazy(() => import("../components/project/DiagramsPanel"));
 
 const STATUS_STYLE = {
-  new: { label: "New to you", className: "bg-accent/10 text-accent" },
-  improve: { label: "Improve", className: "bg-primary/10 text-primary dark:text-heading" },
+  new: { label: "New to you", className: "font-sans bg-accent/10 text-accent" },
+  improve: { label: "Improve", className: "font-sans bg-primary/10 text-primary dark:text-heading" },
 };
 
 const STACK_LABELS = {
@@ -59,8 +60,8 @@ const ProgressBar = ({ percent, label, tone = "primary" }) => (
 
 /** One checklist item. The whole row is clickable (>= 44px). */
 const TaskCheck = ({ id, checked, onToggle, children, extra }) => (
-  <li className="flex flex-col gap-2 rounded-xl border border-border bg-card p-1 sm:flex-row sm:items-center">
-    <label htmlFor={id} className="flex min-h-[44px] flex-1 cursor-pointer items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-muted/60">
+  <li className="flex flex-col border-b border-border py-1 last:border-b-0 sm:flex-row sm:items-center sm:gap-2">
+    <label htmlFor={id} className="flex min-h-[44px] flex-1 cursor-pointer items-start gap-3 rounded-lg py-2.5 hover:bg-muted/60">
       <input
         id={id}
         type="checkbox"
@@ -72,18 +73,14 @@ const TaskCheck = ({ id, checked, onToggle, children, extra }) => (
         {children}
       </span>
     </label>
-    {extra && <div className="px-2 pb-2 sm:pb-0 sm:pr-2">{extra}</div>}
+    {extra && <div className="pl-5 sm:pl-0">{extra}</div>}
   </li>
 );
 
 const SectionHeading = ({ icon: Icon, children, aside }) => (
-  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-    <h2 className="flex items-center gap-2.5 text-xl font-bold text-heading">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary dark:text-heading">
-        <Icon aria-hidden="true" className="h-5 w-5" />
-      </span>
-      {children}
-    </h2>
+  <div className="relative mb-4 flex flex-wrap items-baseline justify-between gap-2">
+    <span aria-hidden="true" className="in-margin top-1.5"><Icon className="h-5 w-5" /></span>
+    <h2 className="text-2xl font-bold text-heading">{children}</h2>
     {aside}
   </div>
 );
@@ -98,8 +95,8 @@ const LearnStage = ({ project, onToggle, onContinue, onSkip }) => {
   const complete = progress.percent === 100;
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
+    <div className="space-y-8">
+      <div>
         <SectionHeading icon={LuGraduationCap}>Your skill gap</SectionHeading>
         <p className="mb-4 text-sm text-muted-foreground">
           Complete these small learning tasks first. Each one prepares you for a part of the project.
@@ -109,7 +106,7 @@ const LearnStage = ({ project, onToggle, onContinue, onSkip }) => {
             <p className="mb-2 text-sm font-semibold text-foreground">You already have</p>
             <ul className="flex flex-wrap gap-2">
               {have.map((s) => (
-                <li key={s.skill} className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1.5 text-sm font-medium text-success" title={s.why}>
+                <li key={s.skill} className="inline-flex items-center gap-1.5 rounded bg-success/10 px-2.5 py-1 text-sm font-medium text-success" title={s.why}>
                   <LuCircleCheck aria-hidden="true" className="h-4 w-4" />
                   {s.skill}
                 </li>
@@ -130,19 +127,19 @@ const LearnStage = ({ project, onToggle, onContinue, onSkip }) => {
         const style = STATUS_STYLE[skill.status] || STATUS_STYLE.new;
         const doneCount = skill.learning_tasks.filter((t) => project.done[t.id]).length;
         return (
-          <section key={skill.skill} aria-labelledby={`skill-${s}`} className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
+          <section key={skill.skill} aria-labelledby={`skill-${s}`} className="relative border-t border-border pt-7">
+            <span aria-hidden="true" className="in-margin top-8"><LuBookOpen className="h-5 w-5" /></span>
             <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 id={`skill-${s}`} className="flex flex-wrap items-center gap-2 text-lg font-bold text-foreground">
-                  <LuBookOpen aria-hidden="true" className="h-5 w-5 text-primary dark:text-heading" />
                   {skill.skill}
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.className}`}>{style.label}</span>
+                  <span className={`rounded px-2 py-0.5 text-xs font-semibold ${style.className}`}>{style.label}</span>
                 </h3>
                 {skill.why && <p className="mt-1 text-sm text-muted-foreground">{skill.why}</p>}
               </div>
               <span className="text-sm tabular-nums text-muted-foreground">{doneCount}/{skill.learning_tasks.length}</span>
             </div>
-            <ul className="space-y-2">
+            <ul>
               {skill.learning_tasks.map((task) => {
                 const link = resourceLink(task, skill.skill);
                 return (
@@ -181,8 +178,8 @@ const LearnStage = ({ project, onToggle, onContinue, onSkip }) => {
 
       <div
         aria-live="polite"
-        className={`flex flex-col items-start gap-3 rounded-3xl border p-5 sm:flex-row sm:items-center sm:justify-between ${
-          complete ? "border-success/40 bg-success/10" : "border-border bg-card"
+        className={`flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between ${
+          complete ? "rounded-2xl bg-success/10 p-5" : "border-t border-border pt-6"
         }`}
       >
         {complete ? (
@@ -214,9 +211,9 @@ const LearnStage = ({ project, onToggle, onContinue, onSkip }) => {
 
 // ------------------------------------------------------------ Stage 2: build
 
-/** The card every build screen sits in. */
+/** The heading and intro every build screen starts with. */
 const Screen = ({ icon, title, intro, children }) => (
-  <section aria-label={title} className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
+  <section aria-label={title}>
     <SectionHeading icon={icon}>{title}</SectionHeading>
     {intro && <p className="mb-5 text-sm text-muted-foreground">{intro}</p>}
     {children}
@@ -234,11 +231,11 @@ const Architecture = ({ architecture }) => {
 
       {stack.length > 0 && (
         <div className="mb-6">
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Tech stack</h3>
-          <dl className="screen-stagger grid gap-3 sm:grid-cols-2">
+          <h3 className="mb-3 text-sm font-semibold text-foreground">Tech stack</h3>
+          <dl className="screen-stagger border-t border-border">
             {stack.map(([label, items]) => (
-              <div key={label} className="rounded-2xl bg-muted/60 p-3">
-                <dt className="mb-2 text-sm font-semibold text-foreground">{label}</dt>
+              <div key={label} className="grid gap-1 border-b border-border py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-center">
+                <dt className="text-sm text-muted-foreground">{label}</dt>
                 <dd className="flex flex-wrap gap-1.5">
                   {items.map((item) => (
                     <span key={item} className="rounded-lg border border-border bg-card px-2.5 py-1 text-sm">{item}</span>
@@ -252,12 +249,12 @@ const Architecture = ({ architecture }) => {
 
       {architecture.components.length > 0 && (
         <div className="mb-6">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
             <LuBlocks aria-hidden="true" className="h-4 w-4" /> Components
           </h3>
-          <ul className="screen-stagger grid gap-3 sm:grid-cols-2">
+          <ul className="screen-stagger grid gap-x-10 sm:grid-cols-2">
             {architecture.components.map((c, i) => (
-              <li key={`${i}-${c.name}`} className="rounded-2xl border border-border p-4">
+              <li key={`${i}-${c.name}`} className="border-t border-border py-4">
                 <p className="font-semibold text-foreground">{c.name}</p>
                 {c.responsibility && <p className="mt-1 text-sm text-muted-foreground">{c.responsibility}</p>}
                 {c.tech.length > 0 && (
@@ -280,10 +277,9 @@ const DataFlow = ({ steps }) => (
   <Screen icon={LuWorkflow} title="How data flows" intro="What happens in your project, from the first input to the final result.">
     <ol className="screen-stagger">
       {steps.map((step, i) => (
-        <li key={i} className="relative flex items-start gap-4 pb-5 last:pb-0">
-          {i < steps.length - 1 && <span aria-hidden="true" className="absolute left-[17px] top-9 h-full w-0.5 bg-primary/25" />}
-          <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{i + 1}</span>
-          <span className="flex-1 rounded-2xl bg-muted/60 px-4 py-2.5 text-sm leading-relaxed text-foreground">{step}</span>
+        <li key={i} className="relative border-t border-border py-4 last:border-b">
+          <span className="in-margin top-4 text-lg leading-7">{i + 1}</span>
+          <span className="block max-w-[72ch] leading-7 text-foreground">{step}</span>
         </li>
       ))}
     </ol>
@@ -292,7 +288,7 @@ const DataFlow = ({ steps }) => (
 
 const FolderStructure = ({ tree }) => (
   <Screen icon={LuFolderTree} title="Suggested folder structure" intro="Create these folders first, so every file has a place from day one.">
-    <pre tabIndex={0} aria-label="Folder structure" className="overflow-x-auto rounded-2xl bg-[#0f172a] p-5 dark:bg-muted text-sm leading-relaxed text-slate-200">{tree}</pre>
+    <FolderTree tree={tree} />
   </Screen>
 );
 
@@ -307,9 +303,6 @@ const Datasets = ({ datasets }) => (
             rel="noopener noreferrer"
             className="flex h-full min-h-[72px] items-center gap-3 rounded-2xl border border-border p-4 transition-colors hover:border-primary/50 hover:bg-primary/5"
           >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary dark:text-heading">
-              <LuDatabase aria-hidden="true" className="h-5 w-5" />
-            </span>
             <span className="min-w-0 flex-1 break-words font-semibold text-foreground">{d}</span>
             <LuExternalLink aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="sr-only">(opens in a new tab)</span>
@@ -346,9 +339,9 @@ const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogg
   const changes = task.changes || [];
   const hasBrief = how.length > 0 || changes.length > 0 || Boolean(task.done_when);
   return (
-    <li className="rounded-xl border border-border bg-card p-1">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center">
-        <label htmlFor={task.id} className="flex min-h-[44px] flex-1 cursor-pointer items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-muted/60">
+    <li className="border-b border-border pb-3 pt-1 last:border-b-0 sm:pb-1">
+      <div className="flex flex-wrap items-center gap-1 sm:flex-nowrap">
+        <label htmlFor={task.id} className="flex min-h-[44px] flex-[1_0_100%] sm:flex-1 cursor-pointer items-start gap-3 rounded-lg py-2.5 hover:bg-muted/60">
           <input
             id={task.id}
             type="checkbox"
@@ -359,7 +352,7 @@ const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogg
           <span className={`text-sm leading-relaxed ${checked ? "text-muted-foreground line-through decoration-muted-foreground/60" : "text-foreground"}`}>
             {task.text}
             {overdue && (
-              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 align-middle text-xs font-semibold text-accent">
+              <span className="ml-2 inline-flex items-center gap-1 rounded bg-accent/10 px-2 py-0.5 align-middle text-xs font-semibold text-accent">
                 <LuClock aria-hidden="true" className="h-3 w-3" /> Overdue
               </span>
             )}
@@ -370,7 +363,7 @@ const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogg
           onClick={onTogglePushed}
           aria-pressed={pushed}
           title={pushed ? "Marked as pushed to GitHub - click to undo" : "Mark this task as pushed to your GitHub repo"}
-          className={`mx-2 inline-flex min-h-[40px] items-center gap-1.5 self-start whitespace-nowrap rounded-lg border px-3 text-sm font-semibold transition-colors sm:mx-0 sm:self-center ${
+          className={`ml-8 inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm font-semibold transition-colors sm:ml-0 ${
             pushed
               ? "border-success/40 bg-success/10 text-success hover:bg-success/15"
               : "border-dashed border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
@@ -395,7 +388,7 @@ const RoadmapTask = ({ task, checked, onToggle, onAsk, chatCount, pushed, onTogg
         <button
           type="button"
           onClick={onAsk}
-          className="mx-2 mb-1 inline-flex min-h-[40px] items-center gap-1.5 self-start whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-primary hover:bg-primary/10 sm:mb-0 sm:self-center dark:text-heading"
+          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-primary hover:bg-primary/10 dark:text-heading"
         >
           <LuMessageCircleQuestion aria-hidden="true" className="h-4 w-4" />
           Ask AI
@@ -462,7 +455,7 @@ const ScheduleBar = ({ project, status, onStartChange }) => {
     <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
       <p className="font-semibold text-foreground">
         Week {status.currentWeek} of {status.totalWeeks}
-        <span className={`ml-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${pill.className}`}>{pill.text(status)}</span>
+        <span className={`ml-2 rounded px-2 py-0.5 text-xs font-semibold ${pill.className}`}>{pill.text(status)}</span>
       </p>
       <label className="no-print ml-auto flex items-center gap-2 text-muted-foreground">
         Project start date
@@ -476,6 +469,13 @@ const ScheduleBar = ({ project, status, onStartChange }) => {
     </div>
   );
 };
+
+/** The red tick a guide leaves in the margin once a phase is finished. */
+const MarginTick = () => (
+  <svg aria-hidden="true" viewBox="0 0 32 28" className="mt-1 h-7 w-8 fill-none stroke-[rgb(var(--c-margin))]" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 16c3 2 5 5 7 9C15 15 21 8 29 3" />
+  </svg>
+);
 
 const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onProjectChange }) => {
   const [replanOpen, setReplanOpen] = useState(false);
@@ -491,16 +491,12 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onPro
   const pushed = project.pushed || {};
 
   return (
-    <section aria-labelledby="roadmap-title" className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-6">
+    <section aria-labelledby="roadmap-title">
       <SectionHeading
         icon={LuListChecks}
         aside={
           <span className="text-sm tabular-nums text-muted-foreground">
-            {progress.completed} / {progress.total} tasks · {progress.percent}% ·{" "}
-            <span className="inline-flex items-center gap-1">
-              <LuGithub aria-hidden="true" className="h-3.5 w-3.5" />
-              {pushedAll.completed} pushed
-            </span>
+            {progress.completed} / {progress.total} tasks done, {pushedAll.completed} pushed
           </span>
         }
       >
@@ -584,7 +580,7 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onPro
         </div>
       )}
 
-      <ol className="relative space-y-5 border-l-2 border-border pl-6">
+      <ol>
         {project.plan.roadmap.map((phase, p) => {
           const done = phase.tasks.filter((t) => project.done[t.id]).length;
           const phasePushed = phase.tasks.filter((t) => pushed[t.id]).length;
@@ -592,31 +588,24 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onPro
           const isCurrent = p === status.currentPhase && !status.overdue;
           const isPast = status.overdue || ranges[p].to < status.currentWeek;
           return (
-            <li key={`${p}-${phase.weeks}-${phase.title}`} className={`relative ${isCurrent ? "rounded-2xl bg-primary/5 p-2 ring-1 ring-primary/30" : ""}`}>
-              <span
-                aria-hidden="true"
-                className={`absolute -left-[33px] top-1 grid h-5 w-5 place-items-center rounded-full border-2 ${
-                  phaseComplete ? "border-success bg-success text-white" : "border-primary bg-card"
-                }`}
-              >
-                {phaseComplete && <LuCircleCheck className="h-3 w-3" />}
-              </span>
-              <div className="mb-2 flex flex-wrap items-center gap-2">
+            <li key={`${p}-${phase.weeks}-${phase.title}`} className="relative border-t-2 border-border pb-8 pt-5">
+              <div className="in-margin top-5 !px-0.5 text-[0.6875rem] leading-tight sm:text-sm sm:leading-7">
                 {phase.weeks && (
-                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary dark:text-heading">
-                    Week {phase.weeks}
-                  </span>
+                  <span className={isCurrent ? "rounded bg-primary px-0.5 text-primary-foreground sm:px-1.5" : ""}>Week {phase.weeks}</span>
                 )}
-                <h3 className="text-base font-bold text-foreground">{phase.title}</h3>
+                {phaseComplete && <MarginTick />}
+              </div>
+              <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h3 className="text-lg font-bold text-heading">{phase.title}</h3>
                 {isCurrent && (
-                  <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">This week</span>
+                  <span className="rounded bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">This week</span>
                 )}
                 <span className="text-xs tabular-nums text-muted-foreground">
-                  {done}/{phase.tasks.length} done · {phasePushed}/{phase.tasks.length} pushed
+                  {done}/{phase.tasks.length} done, {phasePushed}/{phase.tasks.length} pushed
                 </span>
               </div>
               {phase.goal && <p className="mb-3 text-sm text-muted-foreground">{phase.goal}</p>}
-              <ul className="space-y-2">
+              <ul>
                 {phase.tasks.map((task) => (
                   <RoadmapTask
                     key={task.id}
@@ -659,13 +648,13 @@ const StageTab = ({ stage, onSelect, value, number, label, progress, locked }) =
       aria-disabled={locked || undefined}
       className={`flex min-h-[64px] flex-1 items-center gap-3 rounded-2xl border p-3 text-left transition-colors duration-150 ${
         active
-          ? "border-primary bg-primary/10 ring-1 ring-primary"
+          ? "border-primary bg-primary/10"
           : locked
           ? "cursor-not-allowed border-border bg-muted/50 opacity-70"
           : "border-border bg-card hover:border-primary/50"
       }`}
     >
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold ${active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg font-display text-lg font-bold ${active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
         {locked ? <LuLock aria-hidden="true" className="h-4 w-4" /> : number}
       </span>
       <span className="min-w-0">
@@ -708,7 +697,7 @@ const ProjectPage = () => {
 
   if (!project) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+      <div className="max-w-xl">
         <h1 className="mb-2 text-2xl font-bold text-heading">Project not found</h1>
         <p className="mb-6 text-muted-foreground">It may have been deleted, or it was saved in another browser.</p>
         <Link to="/projects" className={primaryBtn}>See my projects</Link>
@@ -801,21 +790,17 @@ const ProjectPage = () => {
   const showScreen = (next) => setProject(updateProject(project.id, { buildStep: next }));
 
   return (
-    // The build stage adds a left step sidebar from lg up, so it gets the extra width for it.
-    <div className={`mx-auto max-w-4xl overflow-x-clip px-4 pb-28 pt-8 sm:px-6 sm:pt-10 ${stage === "build" ? "lg:max-w-6xl" : ""}`}>
+    // Room below for the floating "Ask AI mentor" button.
+    <div className="pb-10">
       <div className="mb-6">
         <Link
           to={project.sourceResultId ? `/result?id=${project.sourceResultId}` : "/projects"}
-          className="mb-4 inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
+          className="mb-2 inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
         >
           <LuArrowLeft aria-hidden="true" className="h-4 w-4" />
           {project.sourceResultId ? "Back to ideas" : "My projects"}
         </Link>
-        <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1 text-sm font-semibold text-accent">
-          <LuRocket aria-hidden="true" className="h-4 w-4" />
-          My project
-        </p>
-        <h1 className="text-balance text-3xl font-extrabold tracking-tight text-heading sm:text-4xl">{project.title}</h1>
+        <h1 className="text-balance text-3xl font-bold text-heading sm:text-4xl">{project.title}</h1>
         {stage === "learn" && project.plan.summary && <p className="mt-3 max-w-[72ch] text-muted-foreground">{project.plan.summary}</p>}
         <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
           <LuClock aria-hidden="true" className="h-4 w-4" />
@@ -852,7 +837,7 @@ const ProjectPage = () => {
         <button
           type="button"
           onClick={() => setChatThread({ id: "project" })}
-          className="fixed bottom-5 right-5 z-40 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground shadow-lg hover:bg-primary-hover"
+          className="fixed bottom-5 right-5 z-40 inline-flex min-h-[52px] items-center gap-2 rounded-3xl bg-primary px-5 font-semibold text-primary-foreground shadow-lg ring-2 ring-background hover:bg-primary-hover"
         >
           <LuBot aria-hidden="true" className="h-5 w-5" />
           Ask AI mentor

@@ -2,13 +2,13 @@ import React, { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   LuArrowLeft, LuArrowRight, LuCheck, LuCircleAlert, LuCopy, LuCrown, LuDownload, LuFileText,
-  LuPrinter, LuRefreshCw, LuRocket, LuSparkles,
+  LuPrinter, LuRefreshCw, LuRocket,
 } from "react-icons/lu";
 import {
   describeIdea, recommendedOption, splitIdeas, splitSections, withoutBoldFields,
 } from "../services/ideas";
 import {
-  CompareCard, DifficultyBadge, Markdown, RecommendedBadge, SectionCard, TechChips, sectionId,
+  CompareRow, DifficultyBadge, Markdown, RecommendedBadge, SectionEntry, TechChips, sectionId,
 } from "../components/result/IdeaViews";
 import { listProjects } from "../services/projects";
 import StartProjectButton from "../components/project/StartProjectButton";
@@ -49,19 +49,19 @@ const StartHint = () => (
 
 /** Title, badges, pitch, tech and the Start button for one idea. */
 const IdeaHeader = ({ idea, meta, recommended, resultId, existingProjectId, numbered }) => (
-  <div className="rounded-3xl border border-border bg-gradient-to-br from-primary/10 via-card to-card p-6 shadow-card sm:p-8">
+  <div className="pb-8">
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
       <div className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {numbered && (
-            <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-foreground">
+            <span className="rounded bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
               Option {idea.number}
             </span>
           )}
           <DifficultyBadge value={meta.difficulty} />
           {recommended && <RecommendedBadge />}
         </div>
-        <h2 className="text-balance text-2xl font-extrabold tracking-tight text-heading sm:text-3xl">{idea.title}</h2>
+        <h2 className="text-balance text-2xl font-bold text-heading sm:text-4xl">{idea.title}</h2>
         {meta.pitch && <p className="mt-3 max-w-2xl text-base leading-relaxed text-foreground/80">{meta.pitch}</p>}
         {meta.tech.length > 0 && (
           <div className="mt-4">
@@ -89,19 +89,19 @@ const IdeaHeader = ({ idea, meta, recommended, resultId, existingProjectId, numb
   </div>
 );
 
-/** One idea broken into section cards. */
-const IdeaDetail = ({ idea, meta, prefix }) => (
-  <div className="mt-6 grid gap-5 md:grid-flow-row-dense md:grid-cols-2">
+/** One idea as ruled entries. */
+const IdeaDetail = ({ meta, prefix, stacked }) => (
+  <div>
     {meta.lead && (
-      <Markdown source={meta.lead} className="markdown-compact rounded-2xl border border-border bg-card p-5 shadow-card md:col-span-2" />
+      <Markdown source={meta.lead} className="markdown-compact max-w-[72ch] pb-7" />
     )}
     {meta.sections.map((section) => (
-      <SectionCard key={section.title} id={sectionId(prefix, section.title)} title={section.title} body={section.body} />
+      <SectionEntry key={section.title} id={sectionId(prefix, section.title)} title={section.title} body={section.body} stacked={stacked} />
     ))}
   </div>
 );
 
-/** "3 options" answer: comparison cards, our pick, then the chosen idea's full plan. */
+/** "3 options" answer: a comparison index, our pick, then the chosen idea's full plan. */
 const CompareView = ({ intro, ideas, outro, resultId, existingFor }) => {
   const metas = ideas.map((idea) => describeIdea(idea.markdown, 3));
   const pick = recommendedOption(outro, ideas);
@@ -129,11 +129,11 @@ const CompareView = ({ intro, ideas, outro, resultId, existingFor }) => {
     <div>
       {introText && <Markdown source={introText} className="markdown-compact mb-6 text-muted-foreground" />}
 
-      <h2 className="mb-1 text-lg font-bold text-heading">Compare your options</h2>
+      <h2 className="mb-1 text-xl font-bold text-heading">Compare your options</h2>
       <p className="no-print mb-4 text-sm text-muted-foreground">Tap an idea to see its full plan.</p>
-      <ol className="grid gap-4 md:grid-cols-3" aria-label="Project options">
+      <ol className="border-t-2 border-border" aria-label="Project options">
         {ideas.map((idea, i) => (
-          <CompareCard
+          <CompareRow
             key={`${idea.number}-${idea.title}`}
             idea={idea}
             meta={metas[i]}
@@ -145,12 +145,10 @@ const CompareView = ({ intro, ideas, outro, resultId, existingFor }) => {
       </ol>
 
       {recommendation && (
-        <aside className="mt-6 flex gap-4 rounded-2xl border border-accent/30 bg-accent/5 p-5" aria-label="Our recommendation">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
-            <LuCrown aria-hidden="true" className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="font-bold text-foreground">
+        <aside className="relative mt-7" aria-label="Our recommendation">
+          <span aria-hidden="true" className="in-margin top-1 !text-accent"><LuCrown className="h-5 w-5" /></span>
+          <div className="max-w-[72ch]">
+            <p className="font-display text-lg font-semibold text-heading">
               Our recommendation{pickIdea ? `: ${pickIdea.title}` : ""}
             </p>
             <Markdown source={recommendation} className="markdown-compact mt-1 text-sm" />
@@ -158,7 +156,7 @@ const CompareView = ({ intro, ideas, outro, resultId, existingFor }) => {
         </aside>
       )}
 
-      <div ref={detailRef} className="scroll-mt-24 pt-10">
+      <div ref={detailRef} className="scroll-mt-32 pt-14">
         {ideas.map((idea, i) => (
           <article key={`${idea.number}-${idea.title}`} hidden={selected !== idea.number} className="idea-detail">
             <IdeaHeader
@@ -169,7 +167,7 @@ const CompareView = ({ intro, ideas, outro, resultId, existingFor }) => {
               existingProjectId={existingFor(idea)}
               numbered
             />
-            <IdeaDetail idea={idea} meta={metas[i]} prefix={`idea-${idea.number}`} />
+            <IdeaDetail meta={metas[i]} prefix={`idea-${idea.number}`} />
           </article>
         ))}
 
@@ -192,16 +190,16 @@ const CompareView = ({ intro, ideas, outro, resultId, existingFor }) => {
   );
 };
 
-/** "1 detailed plan" answer: a hero, a table of contents and section cards. */
+/** "1 detailed plan" answer: the idea, its sections and a table of contents. */
 const SinglePlanView = ({ idea, resultId, existingFor }) => {
   const meta = describeIdea(idea.markdown, 2);
   return (
     <div>
       <IdeaHeader idea={idea} meta={meta} resultId={resultId} existingProjectId={existingFor(idea)} />
-      <div className="mt-6 lg:grid lg:grid-cols-[13rem_1fr] lg:gap-6">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_13rem] lg:gap-10">
         {meta.sections.length > 2 && (
-          <nav aria-label="Sections" className="no-print hidden lg:block">
-            <ol className="sticky top-36 space-y-1 border-l border-border text-sm">
+          <nav aria-label="Sections" className="no-print hidden lg:order-last lg:block">
+            <ol className="sticky top-40 space-y-1 border-l border-border text-sm">
               {meta.sections.map((section) => (
                 <li key={section.title}>
                   <a
@@ -215,8 +213,8 @@ const SinglePlanView = ({ idea, resultId, existingFor }) => {
             </ol>
           </nav>
         )}
-        <div className="-mt-6 min-w-0">
-          <IdeaDetail idea={idea} meta={meta} prefix="plan" />
+        <div className="min-w-0">
+          <IdeaDetail meta={meta} prefix="plan" stacked />
         </div>
       </div>
     </div>
@@ -238,7 +236,7 @@ const IdeaList = ({ markdown, resultId }) => {
 };
 
 const PageShell = ({ children, busy, preview }) => (
-  <div className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
+  <div>
     <GeneratingOverlay open={busy} preview={preview} />
     {children}
   </div>
@@ -289,13 +287,12 @@ const ResultPage = () => {
     const notFound = id && !entry;
     return (
       <PageShell busy={regenerating} preview={streamed}>
-        <div className="mx-auto max-w-xl rounded-3xl border border-border bg-card p-8 text-center shadow-card">
+        <div className="relative max-w-xl">
           <span
-            className={`mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl ${
-              error ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary dark:text-heading"
-            }`}
+            aria-hidden="true"
+            className={`in-margin top-1 ${error ? "!text-destructive" : ""}`}
           >
-            {error ? <LuCircleAlert aria-hidden="true" className="h-7 w-7" /> : <LuFileText aria-hidden="true" className="h-7 w-7" />}
+            {error ? <LuCircleAlert className="h-6 w-6" /> : <LuFileText className="h-6 w-6" />}
           </span>
           <h1 className="mb-2 text-2xl font-bold text-heading">
             {error ? "We couldn't generate your ideas" : "No results to display"}
@@ -311,7 +308,7 @@ const ResultPage = () => {
               {regenError === error ? "Tried again, but the same problem happened." : regenError}
             </p>
           )}
-          <div className="flex flex-col justify-center gap-3 sm:flex-row">
+          <div className="flex flex-col gap-3 sm:flex-row">
             {error && canRegenerate && (
               <button type="button" className={primaryBtn} onClick={handleRegenerate} disabled={regenerating}>
                 <LuRefreshCw aria-hidden="true" className="h-4 w-4" />
@@ -357,23 +354,19 @@ const ResultPage = () => {
   return (
     <PageShell busy={regenerating} preview={streamed}>
       <header className="mb-6">
-        <p className="no-print mb-2 inline-flex items-center gap-2 rounded-full bg-success/10 px-3 py-1 text-sm font-semibold text-success">
-          <LuSparkles aria-hidden="true" className="h-4 w-4" />
-          Your ideas are ready
-        </p>
-        <h1 className="text-balance text-3xl font-extrabold tracking-tight text-heading sm:text-4xl">
+        <h1 className="text-balance text-3xl font-bold text-heading sm:text-4xl">
           {ideaCount > 1 ? `${ideaCount} project ideas picked for you` : "Your project plan"}
         </h1>
         {entry && (
           <p className="mt-2 text-sm text-muted-foreground">
             <time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time>
-            {entry.settings && ` · ${entry.settings}`}
-            {entry.model && ` · ${entry.model}`}
+            {entry.settings && <span className="ml-4">{entry.settings}</span>}
+            {entry.model && <span className="ml-4">{entry.model}</span>}
           </p>
         )}
       </header>
 
-      <div className="no-print sticky top-[61px] z-20 -mx-4 mb-6 border-b border-border/60 bg-background/90 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:px-3">
+      <div className="no-print sheet-bar z-20 mb-8 sm:sticky sm:top-[61px] border-t border-t-border">
         <div className="flex flex-wrap gap-2">
           <button type="button" className={secondaryBtn} onClick={handleDownload}>
             <LuDownload aria-hidden="true" className="h-4 w-4" />
@@ -410,7 +403,7 @@ const ResultPage = () => {
 
       <IdeaList markdown={markdown} resultId={entry ? entry.id : null} />
 
-      <div className="no-print mt-8 text-center">
+      <div className="no-print mt-8">
         <Link to="/" className={secondaryBtn}>
           <LuArrowLeft aria-hidden="true" className="h-4 w-4" />
           Edit my answers

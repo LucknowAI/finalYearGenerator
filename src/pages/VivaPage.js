@@ -187,7 +187,7 @@ const VivaPage = () => {
 
   if (!project) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+      <div className="max-w-xl">
         <p className="mb-6">Project not found.</p>
         <Link to="/projects" className={primaryBtn}>See my projects</Link>
       </div>
@@ -243,12 +243,13 @@ const VivaPage = () => {
   const weak = session && session.summary ? session.summary.weak_topics : [];
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="max-w-3xl">
       <Link to={`/project/${project.id}`} className="mb-6 inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary dark:text-heading">
         <LuArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to project
       </Link>
-      <h1 className="mb-1 flex items-center gap-2 text-2xl font-bold text-heading">
-        <LuGraduationCap aria-hidden="true" className="h-7 w-7" /> Practice viva
+      <h1 className="relative mb-1 text-3xl font-bold text-heading">
+        <span aria-hidden="true" className="in-margin top-1.5"><LuGraduationCap className="h-6 w-6" /></span>
+        Practice viva
       </h1>
       <p className="mb-6 text-sm text-muted-foreground">{project.title}</p>
 

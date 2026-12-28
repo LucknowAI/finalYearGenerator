@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  LuArrowRight, LuCalendarRange, LuChartLine, LuCrown, LuFileText, LuGraduationCap,
+  LuCalendarRange, LuChartLine, LuCrown, LuFileText, LuGraduationCap,
   LuLayers, LuLightbulb, LuPackage, LuRocket, LuTriangleAlert, LuUserCheck,
 } from "react-icons/lu";
 import { renderMarkdown } from "../../services/markdown";
@@ -12,9 +12,9 @@ export const Markdown = ({ source, className = "" }) => (
 // How each kind of section looks, chosen from its heading.
 const KINDS = [
   { test: /why|fit/i, icon: LuUserCheck, style: "md-checks", tone: "success" },
-  { test: /roadmap|implementation|timeline|week/i, icon: LuCalendarRange, style: "md-timeline", wide: true },
-  { test: /challenge|risk/i, icon: LuTriangleAlert, style: "md-callouts", tone: "accent", wide: true },
-  { test: /tech|stack|architecture/i, icon: LuLayers, wide: true },
+  { test: /roadmap|implementation|timeline|week/i, icon: LuCalendarRange, style: "md-timeline" },
+  { test: /challenge|risk/i, icon: LuTriangleAlert, style: "md-callouts", tone: "accent" },
+  { test: /tech|stack|architecture/i, icon: LuLayers },
   { test: /problem|solution|summary|overview/i, icon: LuLightbulb },
   { test: /learning|outcome/i, icon: LuGraduationCap, style: "md-checks" },
   { test: /resource|requirement/i, icon: LuPackage },
@@ -24,29 +24,26 @@ const KINDS = [
 const kindOf = (title) => KINDS.find((k) => k.test.test(title)) || { icon: LuFileText };
 
 const TONES = {
-  success: "bg-success/10 text-success",
-  accent: "bg-accent/10 text-accent",
-  primary: "bg-primary/10 text-primary dark:text-heading",
+  success: "!text-success",
+  accent: "!text-accent",
+  primary: "",
 };
 
 export const sectionId = (prefix, title) =>
   `${prefix}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 
-export const SectionCard = ({ title, body, id }) => {
+/** One ruled entry: icon in the margin, heading, then the text (beside it when there is room). */
+export const SectionEntry = ({ title, body, id, stacked }) => {
   const kind = kindOf(title);
   const Icon = kind.icon;
   return (
     <section
       id={id}
       aria-label={title}
-      className={`scroll-mt-28 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6 ${kind.wide ? "md:col-span-2" : ""}`}
+      className={`relative scroll-mt-36 border-t border-border py-7 ${stacked ? "" : "lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8"}`}
     >
-      <h3 className="mb-4 flex items-center gap-2.5 text-base font-bold text-heading">
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${TONES[kind.tone || "primary"]}`}>
-          <Icon aria-hidden="true" className="h-5 w-5" />
-        </span>
-        {title}
-      </h3>
+      <span aria-hidden="true" className={`in-margin top-8 ${TONES[kind.tone || "primary"]}`}><Icon className="h-5 w-5" /></span>
+      <h3 className="mb-3 text-lg font-bold leading-snug text-heading">{title}</h3>
       <Markdown source={body} className={`markdown-compact ${kind.style || ""}`} />
     </section>
   );
@@ -62,14 +59,14 @@ export const DifficultyBadge = ({ value }) => {
   if (!value) return null;
   const key = /easy/i.test(value) ? "easy" : /hard|advanced/i.test(value) ? "hard" : "medium";
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${DIFFICULTY_TONE[key]}`}>
+    <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold ring-1 ${DIFFICULTY_TONE[key]}`}>
       {value}
     </span>
   );
 };
 
 export const RecommendedBadge = () => (
-  <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-white">
+  <span className="inline-flex items-center gap-1 rounded bg-accent px-2 py-0.5 text-xs font-bold text-card">
     <LuCrown aria-hidden="true" className="h-3.5 w-3.5" />
     Our pick
   </span>
@@ -87,39 +84,33 @@ export const TechChips = ({ items }) =>
     </span>
   ) : null;
 
-/** One idea in the side-by-side comparison. */
-export const CompareCard = ({ idea, meta, selected, recommended, onSelect }) => (
-  <li className="flex">
+/** One idea in the comparison index. */
+export const CompareRow = ({ idea, meta, selected, recommended, onSelect }) => (
+  <li className="index-row" data-selected={selected}>
+    <span
+      aria-hidden="true"
+      className={`in-margin top-4 ${selected ? "!text-primary dark:!text-heading" : ""}`}
+    >
+      <span className="text-2xl leading-8">{idea.number}</span>
+    </span>
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`group relative flex w-full flex-col rounded-2xl border bg-card p-5 text-left shadow-card transition-all duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-        selected ? "border-primary ring-2 ring-primary" : "border-border hover:border-primary/50"
-      }`}
+      className="grid w-full gap-x-8 gap-y-3 py-4 text-left md:grid-cols-[minmax(0,1fr)_15rem]"
     >
-      <span className="mb-3 flex flex-wrap items-center gap-2">
-        <span
-          className={`grid h-8 w-8 place-items-center rounded-lg text-sm font-bold ${
-            selected ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary dark:text-heading"
-          }`}
-        >
-          {idea.number}
+      <span className="block min-w-0">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-display text-xl font-semibold leading-8 text-heading">{idea.title}</span>
+          <DifficultyBadge value={meta.difficulty} />
+          {recommended && <RecommendedBadge />}
         </span>
-        <DifficultyBadge value={meta.difficulty} />
-        {recommended && <RecommendedBadge />}
+        {meta.pitch && <span className="mt-1 block max-w-[72ch] text-sm leading-relaxed text-muted-foreground">{meta.pitch}</span>}
       </span>
-      <span className="mb-2 block text-balance text-lg font-bold leading-snug text-heading">{idea.title}</span>
-      {meta.pitch && <span className="mb-4 block text-sm leading-relaxed text-muted-foreground">{meta.pitch}</span>}
-      <span className="mt-auto block">
+      <span className="block">
         <TechChips items={meta.tech.slice(0, 5)} />
-        <span
-          className={`mt-4 inline-flex items-center gap-1.5 text-sm font-semibold ${
-            selected ? "text-primary dark:text-heading" : "text-muted-foreground group-hover:text-foreground"
-          }`}
-        >
+        <span className={`no-print mt-2 block text-sm font-semibold ${selected ? "text-foreground" : "text-primary underline underline-offset-4 dark:text-heading"}`}>
           {selected ? "Showing full plan below" : "See full plan"}
-          <LuArrowRight aria-hidden="true" className="h-4 w-4" />
         </span>
       </span>
     </button>

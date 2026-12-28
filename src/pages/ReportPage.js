@@ -64,7 +64,7 @@ const ReportPage = () => {
 
   if (!project) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+      <div className="max-w-xl">
         <p className="mb-6">Project not found.</p>
         <Link to="/projects" className={primaryBtn}>See my projects</Link>
       </div>
@@ -143,7 +143,7 @@ const ReportPage = () => {
   if (viewing) {
     const entries = viewing === "all" ? project.reports : [viewing];
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8">
+      <div className="max-w-3xl">
         <div className="no-print mb-6 flex flex-wrap gap-2">
           <button type="button" className={secondaryBtn} onClick={() => setViewing(null)}>
             <LuArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to report
@@ -164,13 +164,14 @@ const ReportPage = () => {
   const isLocal = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="max-w-3xl">
       <div className="no-print">
         <Link to={`/project/${project.id}`} className="mb-6 inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary dark:text-heading">
           <LuArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to project
         </Link>
-        <h1 className="mb-6 flex items-center gap-2 text-2xl font-bold text-heading">
-          <LuNotebookPen aria-hidden="true" className="h-7 w-7" /> Weekly report
+        <h1 className="relative mb-6 text-3xl font-bold text-heading">
+          <span aria-hidden="true" className="in-margin top-1.5"><LuNotebookPen className="h-6 w-6" /></span>
+          Weekly report
         </h1>
 
         <fieldset className="mb-5">

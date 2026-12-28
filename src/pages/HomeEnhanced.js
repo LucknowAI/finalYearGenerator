@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Cookies from "js-cookie";
 import { useNavigate } from "react-router-dom";
 import {
-  LuArrowLeft, LuArrowRight, LuBriefcase, LuCircleAlert, LuCircleCheck, LuClock, LuCode,
+  LuArrowLeft, LuArrowRight, LuBriefcase, LuCircleAlert, LuCircleCheck, LuCode,
   LuGlobe, LuKey, LuLightbulb, LuLoaderCircle, LuMessageSquarePlus,
   LuSlidersHorizontal, LuSparkles, LuTarget, LuUser, LuWrench,
 } from "react-icons/lu";
@@ -14,6 +14,7 @@ import SkillMatrix from "../components/form/SkillMatrix";
 import SuggestionInput from "../components/form/SuggestionInput";
 import OptionalSection from "../components/form/OptionalSection";
 import FormStepper from "../components/form/FormStepper";
+import RegisterLabel from "../components/form/RegisterLabel";
 import { FormErrorsContext } from "../components/form/Field";
 import GeneratingOverlay from "../components/common/GeneratingOverlay";
 import { buildPayload, describeSettings } from "../services/buildPayload";
@@ -102,13 +103,9 @@ const prefersReducedMotion = () =>
   typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const SectionTitle = ({ icon: Icon, children, description }) => (
-  <div className="mb-5 mt-8 first:mt-0">
-    <h2 className="flex items-center gap-2.5 text-lg font-bold text-heading">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary dark:text-heading">
-        <Icon aria-hidden="true" className="h-5 w-5" />
-      </span>
-      {children}
-    </h2>
+  <div className="relative mb-5 mt-10 first:mt-0">
+    <span aria-hidden="true" className="in-margin top-1"><Icon className="h-5 w-5" /></span>
+    <h2 className="text-xl font-bold text-heading">{children}</h2>
     {description && <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>}
   </div>
 );
@@ -332,7 +329,7 @@ const HomeEnhanced = () => {
       case 4:
         return (
           <>
-            <div className="mb-8 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+            <div className="mb-8">
               <SectionTitle icon={LuSlidersHorizontal} description="Choose how you'd like your results.">
                 Your results
               </SectionTitle>
@@ -426,31 +423,24 @@ const HomeEnhanced = () => {
   const isLastStep = currentPage === STEPS.length;
 
   return (
-    <div className="relative overflow-hidden">
-      {/* Soft decorative background (static, no animation) */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-80 bg-gradient-to-b from-primary/15 to-transparent" />
-
+    <div>
       <GeneratingOverlay open={isSubmitting} preview={streamed} />
 
-      <div className="relative mx-auto max-w-3xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
-        <div className="mb-8 text-center">
-          <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1 text-sm font-semibold text-accent">
-            <LuSparkles aria-hidden="true" className="h-4 w-4" />
-            AI-powered project advisor
-          </p>
-          <h1 className="text-balance text-3xl font-extrabold tracking-tight text-heading sm:text-4xl">
-            Find your perfect final year project
-          </h1>
-          <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">
-            4 quick steps, mostly taps. We'll suggest projects matched to your skills, interests and career goals.
-          </p>
-          <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-            <LuClock aria-hidden="true" className="h-4 w-4" />
-            About 2 minutes · only 8 answers are required
-          </p>
+      <div className="mx-auto grid max-w-6xl lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="px-4 py-5 sm:px-6 lg:sticky lg:top-[61px] lg:self-start lg:py-12 lg:pr-8">
+          <RegisterLabel name={formData.name} university={formData.university} year={labelFor("year", formData.year)} />
         </div>
 
-        <div ref={cardRef} className="rounded-3xl border border-border bg-card p-5 shadow-card sm:p-8">
+        <div className="sheet min-w-0">
+          <h1 className="text-balance text-3xl font-bold leading-tight text-heading sm:text-[2.75rem] sm:leading-none">
+            Find the project that goes on the cover
+          </h1>
+          <p className="mb-8 mt-4 max-w-xl text-base text-muted-foreground">
+            Tell us your skills, interests and career goals, and get project ideas that fit. It takes about
+            2 minutes, and only 8 answers are required.
+          </p>
+
+        <div ref={cardRef} className="scroll-mt-20">
           <FormStepper steps={STEPS} current={currentPage} onStepClick={goToStep} />
 
           {errorEntries.length > 0 && (
@@ -484,7 +474,7 @@ const HomeEnhanced = () => {
             <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl bg-muted/60 p-3 text-sm">
               <span className="font-semibold text-foreground">Your profile:</span>
               {profileSummary.map((item) => (
-                <span key={item} className="rounded-full bg-card px-2.5 py-1 text-muted-foreground ring-1 ring-border">{item}</span>
+                <span key={item} className="rounded bg-card px-2 py-1 text-muted-foreground ring-1 ring-border">{item}</span>
               ))}
             </div>
           )}
@@ -544,9 +534,10 @@ const HomeEnhanced = () => {
           </form>
         </div>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
+        <p className="mt-6 text-sm text-muted-foreground">
           Your answers stay in this browser. The API key is never stored.
         </p>
+        </div>
       </div>
     </div>
   );

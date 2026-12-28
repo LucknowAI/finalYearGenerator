@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { LuChevronRight, LuHistory, LuInbox, LuSparkles, LuTrash2, LuUndo2 } from "react-icons/lu";
+import { LuSparkles, LuTrash2, LuUndo2 } from "react-icons/lu";
 import { clearHistory, getHistory, MAX_HISTORY, replaceHistory } from "../services/storage";
 import { primaryBtn } from "./ResultPage";
 
@@ -44,14 +44,11 @@ const HistoryPage = () => {
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
+    <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-3 text-3xl font-extrabold tracking-tight text-heading">
-            <LuHistory aria-hidden="true" className="h-8 w-8 text-primary dark:text-heading" />
-            My previous ideas
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-3xl font-bold text-heading sm:text-4xl">My previous ideas</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
             Saved only in this browser (last {MAX_HISTORY}). Your API key is never saved.
           </p>
         </div>
@@ -62,7 +59,7 @@ const HistoryPage = () => {
             onBlur={() => setConfirmClear(false)}
             className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors duration-150 ${
               confirmClear
-                ? "border-destructive bg-destructive text-white"
+                ? "border-destructive bg-destructive text-white dark:text-background"
                 : "border-destructive/40 text-destructive hover:bg-destructive/10"
             }`}
           >
@@ -74,7 +71,7 @@ const HistoryPage = () => {
 
       <div aria-live="polite">
         {undo && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2 shadow-sm">
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-muted px-4 py-2">
             <span className="text-sm text-foreground">
               Deleted “<span className="font-semibold">{undo.entry.title}</span>”
             </span>
@@ -91,11 +88,8 @@ const HistoryPage = () => {
       </div>
 
       {entries.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center">
-          <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-muted text-muted-foreground">
-            <LuInbox aria-hidden="true" className="h-7 w-7" />
-          </span>
-          <p className="mb-1 font-semibold text-foreground">No saved ideas yet</p>
+        <div className="border-t border-border pt-6">
+          <p className="mb-1 font-display text-xl font-semibold text-heading">No saved ideas yet</p>
           <p className="mb-6 text-sm text-muted-foreground">Your generated project ideas will appear here.</p>
           <Link to="/" className={primaryBtn}>
             <LuSparkles aria-hidden="true" className="h-4 w-4" />
@@ -103,24 +97,24 @@ const HistoryPage = () => {
           </Link>
         </div>
       ) : (
-        <ul className="space-y-3">
-          {entries.map((entry) => (
+        <ul className="border-t-2 border-border">
+          {entries.map((entry, i) => (
             <li
               key={entry.id}
-              className="group flex items-center gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm transition-colors duration-150 hover:border-primary/50"
+              className="index-row flex items-center gap-2"
             >
+              <span aria-hidden="true" className="in-margin top-4 text-lg leading-7">{i + 1}</span>
               <Link
                 to={`/result?id=${entry.id}`}
-                className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2"
+                className="min-h-[56px] min-w-0 flex-1 py-4 sm:grid sm:grid-cols-[minmax(0,1fr)_12rem] sm:gap-6"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-foreground" title={entry.title}>{entry.title}</p>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {new Date(entry.createdAt).toLocaleString()}
-                    {entry.settings && ` · ${entry.settings}`}
-                  </p>
-                </div>
-                <LuChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5" />
+                <span className="block min-w-0">
+                  <span className="block font-display text-lg font-semibold leading-7 text-heading">{entry.title}</span>
+                  {entry.settings && <span className="block text-sm text-muted-foreground">{entry.settings}</span>}
+                </span>
+                <time dateTime={entry.createdAt} className="block text-sm leading-7 text-muted-foreground">
+                  {new Date(entry.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                </time>
               </Link>
               <button
                 type="button"

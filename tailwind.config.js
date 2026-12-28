@@ -22,7 +22,8 @@ module.exports = {
         heading: token("heading"),
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ['"Public Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ['"Zilla Slab"', "Rockwell", "Georgia", "serif"],
       },
       keyframes: {
         fadeIn: {
@@ -30,9 +31,9 @@ module.exports = {
           to: { opacity: "1", transform: "translateY(0)" },
         },
       },
-      boxShadow: {
-        card: "0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px rgb(49 46 129 / 0.08)",
-      },
+      // Paper and board: corners stay tight, and panels sit flat on the page.
+      borderRadius: { lg: "4px", xl: "5px", "2xl": "6px", "3xl": "8px" },
+      boxShadow: { card: "none" },
     },
   },
   plugins: [],

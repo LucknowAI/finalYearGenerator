@@ -4,46 +4,53 @@
 
 /*
  * Design tokens (semantic colours), stored as RGB channels so Tailwind can
- * apply opacity: bg-primary/10. Palette: "Educational App" from the
- * UI UX Pro Max dataset - indigo primary + energetic orange accent.
+ * apply opacity: bg-primary/10. The palette comes from the blue register used
+ * for college project files: cloth cover, white paper, pale blue ruling, red
+ * margin, ballpoint blue ink. Brass is only for notices.
  * Components use these tokens, never raw hex values.
  */
 @layer base {
   :root {
-    --c-primary: 79 70 229;          /* #4F46E5 */
-    --c-primary-hover: 67 56 202;    /* #4338CA */
-    --c-on-primary: 255 255 255;
-    --c-accent: 234 88 12;           /* #EA580C */
-    --c-background: 238 242 255;     /* #EEF2FF */
-    --c-foreground: 30 27 75;        /* #1E1B4B */
-    --c-card: 255 255 255;
-    --c-muted: 235 238 248;          /* #EBEEF8 */
-    --c-muted-foreground: 71 85 105; /* #475569 */
-    --c-border: 199 210 254;         /* #C7D2FE */
-    --c-input: 203 213 225;          /* #CBD5E1 */
-    --c-destructive: 220 38 38;      /* #DC2626 */
-    --c-success: 5 150 105;          /* #059669 */
-    --c-heading: 49 46 129;          /* #312E81 */
+    --c-primary: 29 63 158; /* #1D3F9E */
+    --c-primary-hover: 21 47 122; /* #152F7A */
+    --c-on-primary: 255 255 255; /* #FFFFFF */
+    --c-accent: 133 89 10; /* #85590A */
+    --c-cover: 27 58 147; /* #1B3A93 */
+    --c-margin: 210 56 74; /* #D2384A, lines and ticks only, never text */
+    --c-background: 252 253 255; /* #FCFDFF */
+    --c-foreground: 26 33 51; /* #1A2133 */
+    --c-card: 252 253 255; /* #FCFDFF */
+    --c-muted: 231 238 250; /* #E7EEFA */
+    --c-muted-foreground: 78 90 115; /* #4E5A73 */
+    --c-border: 195 210 236; /* #C3D2EC */
+    --c-input: 127 139 163; /* #7F8BA3 */
+    --c-destructive: 185 58 11; /* #B93A0B */
+    --c-success: 28 112 72; /* #1C7048 */
+    --c-heading: 19 40 95; /* #13285F */
     color-scheme: light;
   }
 
-  /* Dark mode: pure black page, neutral near-black surfaces. Text pairs >= 4.5:1. */
-  .dark {
-    --c-primary: 99 102 241;         /* #6366F1 buttons keep white text */
-    --c-primary-hover: 79 70 229;
-    --c-on-primary: 255 255 255;
-    --c-accent: 251 146 60;          /* #FB923C */
-    --c-background: 0 0 0;           /* #000000 */
-    --c-foreground: 226 232 240;     /* #E2E8F0 */
-    --c-card: 13 13 13;              /* #0D0D0D */
-    --c-muted: 28 28 30;             /* #1C1C1E */
-    --c-muted-foreground: 160 170 192; /* #A0AAC0 */
-    --c-border: 46 46 50;            /* #2E2E32 */
-    --c-input: 72 72 78;             /* #48484E */
-    --c-destructive: 248 113 113;    /* #F87171 */
-    --c-success: 52 211 153;         /* #34D399 */
-    --c-heading: 165 180 252;        /* #A5B4FC */
-    color-scheme: dark;
+  /* Dark mode, on screens only: paper always prints in the light colours. Text pairs >= 4.5:1. */
+  @media screen {
+    .dark {
+      --c-primary: 64 104 216; /* #4068D8 */
+      --c-primary-hover: 49 83 184; /* #3153B8 */
+      --c-on-primary: 255 255 255; /* #FFFFFF */
+      --c-accent: 227 188 104; /* #E3BC68 */
+      --c-cover: 20 37 92; /* #14255C */
+      --c-margin: 178 72 88; /* #B24858 */
+      --c-background: 24 31 52; /* #181F34 */
+      --c-foreground: 228 233 244; /* #E4E9F4 */
+      --c-card: 24 31 52; /* #181F34 */
+      --c-muted: 38 48 73; /* #263049 */
+      --c-muted-foreground: 169 180 203; /* #A9B4CB */
+      --c-border: 53 65 94; /* #35415E */
+      --c-input: 113 128 159; /* #71809F */
+      --c-destructive: 255 145 102; /* #FF9166 */
+      --c-success: 108 203 154; /* #6CCB9A */
+      --c-heading: 217 228 252; /* #D9E4FC */
+      color-scheme: dark;
+    }
   }
 
   html {
@@ -52,14 +59,18 @@
 
   body {
     margin: 0;
-    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
+    font-family: "Public Sans", ui-sans-serif, system-ui, -apple-system,
       "Segoe UI", Roboto, sans-serif;
     font-size: 16px;
     line-height: 1.6;
-    background-color: rgb(var(--c-background));
+    background-color: rgb(var(--c-cover));
     color: rgb(var(--c-foreground));
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3 {
+    font-family: "Zilla Slab", Rockwell, Georgia, serif;
   }
 
   code {
@@ -68,7 +79,7 @@
 
   /* Visible keyboard focus everywhere (never removed). */
   :focus-visible {
-    outline: 2px solid rgb(var(--c-primary));
+    outline: 2px solid rgb(var(--c-accent));
     outline-offset: 2px;
   }
 
@@ -76,6 +87,272 @@
     touch-action: manipulation;
   }
 }
+
+/*
+ * The register. Blue cloth fills the window, and each page is one sheet with a
+ * red double margin. Serial numbers, week numbers and section icons hang in
+ * the margin with .in-margin (its parent is position: relative and starts at
+ * the sheet's content edge).
+ */
+@layer components {
+  .cloth {
+    background-color: rgb(var(--c-cover));
+    /* the weave */
+    background-image:
+      repeating-linear-gradient(0deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 3px);
+  }
+  .cloth-header :focus-visible { outline-color: #fff; }
+  /* The brand mark: the cover label, small. */
+  .label-mark {
+    width: 2.25rem;
+    height: 1.75rem;
+    border: 2px solid #c8283c;
+    outline: 2px solid #fafcff;
+    background:
+      linear-gradient(#1d3f9e 0 0) 50% 32% / 60% 3px no-repeat,
+      linear-gradient(#8fa3d1 0 0) 50% 58% / 76% 1px no-repeat,
+      linear-gradient(#8fa3d1 0 0) 50% 78% / 76% 1px no-repeat,
+      #fafcff;
+  }
+
+  .sheet {
+    --margin: 2.125rem;
+    --gap: 0.75rem;
+    --edge: 1rem;
+    position: relative;
+    min-height: calc(100dvh - 61px);
+    padding: 1.5rem var(--edge) 5rem calc(var(--margin) + var(--gap));
+    overflow-x: clip;
+  }
+  .sheet, .sheet-bar {
+    background:
+      linear-gradient(90deg, rgb(var(--c-margin)) 0 1px, transparent 1px 3px, rgb(var(--c-margin)) 3px 4px)
+        var(--margin) 0 / 4px 100% no-repeat,
+      rgb(var(--c-background));
+  }
+  /* A sticky bar inside the sheet: full width, with the margin running through it. */
+  .sheet-bar {
+    margin-left: calc(-1 * (var(--margin) + var(--gap)));
+    margin-right: calc(-1 * var(--edge));
+    padding: 0.75rem var(--edge) 0.75rem calc(var(--margin) + var(--gap));
+    border-bottom: 1px solid rgb(var(--c-border));
+  }
+  .in-margin {
+    position: absolute;
+    left: calc(-1 * (var(--margin) + var(--gap)));
+    width: var(--margin);
+    padding: 0 0.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    font-family: "Zilla Slab", Rockwell, Georgia, serif;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: rgb(var(--c-heading));
+  }
+  /* One line of an index. The tint runs from the margin to the sheet's edge. */
+  .index-row { position: relative; isolation: isolate; border-bottom: 1px solid rgb(var(--c-border)); }
+  .index-row::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--edge)) 0 calc(4px - var(--gap));
+  }
+  .index-row:hover::before { background: rgb(var(--c-primary) / 0.05); }
+  .index-row[data-selected="true"]::before { background: rgb(var(--c-primary) / 0.1); }
+
+  @media (min-width: 640px) {
+    .sheet { --margin: 5.5rem; --gap: 1.75rem; --edge: 2.5rem; padding-top: 2.5rem; }
+  }
+}
+
+/*
+ * The hardbound book on the home page (components/form/RegisterLabel.js), seen
+ * from the front. The page block and back board show along the bottom edge.
+ */
+@layer components {
+  .hardcover {
+    --back: #0d1c45;
+    padding: 0.75rem 0.75rem 0.75rem 2rem;
+    border-radius: 3px 6px 6px 3px;
+    /* spine, hinge groove, then the board, over the same weave as .cloth */
+    background:
+      linear-gradient(90deg, rgb(255 255 255 / 0.1) 0 1px, transparent 0.5rem 0.875rem, rgb(0 0 0 / 0.5) 1.0625rem 1.125rem, rgb(255 255 255 / 0.16) 1.3125rem, transparent 1.625rem),
+      repeating-linear-gradient(0deg, rgb(255 255 255 / 0.04) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgb(0 0 0 / 0.12) 0 1px, transparent 1px 3px),
+      #13285f;
+    box-shadow: inset 0 1px rgb(255 255 255 / 0.22), inset -1px 0 rgb(255 255 255 / 0.22),
+      0 5px 0 -1px #e9eef8, 0 8px 0 var(--back), 0 14px 16px rgb(5 12 36 / 0.45);
+  }
+  .dark .hardcover { --back: #050a1a; background-color: #0a1430; }
+
+  @media (min-width: 1024px) {
+    .hardcover {
+      display: grid;
+      align-items: center;
+      min-height: 27rem;
+      padding: 1.25rem 1rem 1.25rem 2.25rem;
+      box-shadow: inset 0 1px rgb(255 255 255 / 0.22), inset -1px 0 rgb(255 255 255 / 0.22),
+        0 8px 0 -2px #e9eef8, 0 12px 0 var(--back), 0 22px 28px rgb(5 12 36 / 0.5);
+    }
+  }
+}
+
+/* The paper label pasted on the cover (components/form/RegisterLabel.js). */
+@layer components {
+  .register-label {
+    --notch: 0.75rem;
+    padding: 0.875rem;
+    background: #fafcff;
+    color: #13285f;
+    /* the scooped corners of a stationery label */
+    --cut: #0000 var(--notch), #000 calc(var(--notch) + 0.5px);
+    mask:
+      radial-gradient(circle at 0 0, var(--cut)),
+      radial-gradient(circle at 100% 0, var(--cut)),
+      radial-gradient(circle at 0 100%, var(--cut)),
+      radial-gradient(circle at 100% 100%, var(--cut));
+    mask-composite: intersect;
+  }
+  .dark .register-label { background: #dfe6f5; }
+  .register-label__frame { padding: 0.875rem 1rem 1rem; border: 4px double #c8283c; }
+  .register-label__heading {
+    margin-bottom: 0.5rem;
+    font-family: "Zilla Slab", Rockwell, Georgia, serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .register-label__line { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.875rem; line-height: 2rem; }
+  /* what the student writes in, by ballpoint */
+  .register-label__value {
+    flex: 1;
+    min-width: 0;
+    min-height: 1.75rem;
+    border-bottom: 1px dotted #5c6f9e;
+    font-family: "Kalam", "Segoe Print", cursive;
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    color: #1d3f9e;
+    overflow-wrap: anywhere;
+  }
+
+  @media (min-width: 1024px) {
+    .register-label { padding: 0.75rem; }
+    .register-label__frame { padding: 1.125rem 0.75rem 1.5rem; }
+    .register-label__heading { margin-bottom: 1.25rem; font-size: 1.625rem; }
+    .register-label__line { margin-top: 0.625rem; }
+    .register-label__line--title .register-label__value { min-height: 3.5rem; background: linear-gradient(90deg, #5c6f9e 50%, transparent 0) 0 1.75rem / 3px 1px repeat-x; }
+  }
+}
+
+/* The open register shown while the AI writes (components/common/GeneratingOverlay.js). */
+@layer components {
+  .open-report {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: 100%;
+    max-width: 60rem;
+    height: min(40rem, 100%);
+    perspective: 1800px;
+  }
+  .open-report__cover {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 1.25rem;
+    border-radius: 6px 6px 0 0;
+    background: rgb(var(--c-cover));
+    color: #fff;
+  }
+  .open-report__title {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .open-report__now { font-weight: 600; line-height: 1.4; }
+  .open-report__contents { display: none; }
+  .open-report__time { font-size: 0.875rem; line-height: 1.45; color: #d5dff7; }
+  .open-report__clock { margin-right: 0.5rem; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+  .open-report__page {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1.25rem;
+    border-radius: 0 0 6px 6px;
+    background: rgb(var(--c-card));
+  }
+  .open-report__page:focus-visible { outline-offset: -4px; }
+  .open-report__stages {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    color: rgb(var(--c-muted-foreground));
+  }
+  .open-report__stages [aria-current] {
+    font-family: "Zilla Slab", Rockwell, Georgia, serif;
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: rgb(var(--c-heading));
+  }
+  /* the pen: marks the line being written */
+  .open-report__stages [aria-current]::after,
+  .open-report__page.markdown-body > :last-child::after {
+    content: "";
+    display: inline-block;
+    width: 0.14em;
+    height: 1em;
+    margin-left: 0.2em;
+    vertical-align: -0.12em;
+    background: rgb(var(--c-primary));
+    animation: pen 1.1s steps(2, jump-none) infinite;
+  }
+
+  @media (min-width: 768px) {
+    .open-report { grid-template: minmax(0, 1fr) / 19rem minmax(0, 1fr); }
+    .open-report__cover {
+      gap: 1.25rem;
+      padding: 2rem 1.75rem;
+      border-radius: 6px 0 0 6px;
+      /* the hinge groove beside the page */
+      background: linear-gradient(270deg, #17337f 0 0.75rem, #0f2358 0.75rem 0.95rem, rgb(var(--c-cover)) 0.95rem);
+      padding-right: 2.25rem;
+    }
+    .open-report__title { font-size: 1.875rem; line-height: 1.08; }
+    .open-report__contents {
+      display: block;
+      min-height: 0;
+      overflow-y: auto;
+      font-size: 0.9375rem;
+      line-height: 1.4;
+      color: #d5dff7;
+    }
+    .open-report__contents li { padding: 0.375rem 0 0.375rem 0.875rem; border-left: 3px solid #4b6bc2; }
+    .open-report__contents [aria-current] { border-left-color: #fff; font-weight: 600; color: #fff; }
+    .open-report__time { margin-top: auto; }
+    .open-report__clock { display: block; font-size: 1.5rem; line-height: 1.3; }
+    .open-report__page {
+      padding: 2rem 2.25rem 2rem 4.25rem;
+      background:
+        linear-gradient(90deg, rgb(var(--c-margin)) 0 1px, transparent 1px 3px, rgb(var(--c-margin)) 3px 4px)
+          3rem 0 / 4px 100% no-repeat local,
+        rgb(var(--c-card));
+      border-radius: 0 6px 6px 0;
+      transform-origin: left center;
+      animation: open-page 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+  }
+}
+
+@keyframes pen { from { opacity: 1; } to { opacity: 0; } }
+@keyframes open-page { from { transform: rotateY(-80deg); } to { transform: none; } }
 
 /* Respect the user's reduced-motion setting. */
 @media (prefers-reduced-motion: reduce) {

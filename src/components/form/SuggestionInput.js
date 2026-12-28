@@ -37,7 +37,7 @@ const SuggestionInput = ({ label, id, name, value, onChange, suggestions, placeh
               type="button"
               aria-pressed={on}
               onClick={() => toggle(s)}
-              className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-3 text-sm font-medium transition-colors duration-150 ${
+              className={`inline-flex min-h-[36px] items-center gap-1 rounded-xl border px-3 text-sm font-medium transition-colors duration-150 ${
                 on
                   ? "border-primary bg-primary/10 text-primary dark:text-heading"
                   : "border-input bg-card text-muted-foreground hover:border-primary/60 hover:text-foreground"

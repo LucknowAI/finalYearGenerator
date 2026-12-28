@@ -1,34 +1,30 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-import { LuGraduationCap, LuHistory, LuMoon, LuSun, LuClipboardList, LuFolderKanban } from "react-icons/lu";
+import { LuHistory, LuMoon, LuSun, LuClipboardList, LuFolderKanban } from "react-icons/lu";
 import useTheme from "../../hooks/useTheme";
 
 const navClass = ({ isActive }) =>
-  `no-print inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors duration-150 ${
-    isActive
-      ? "bg-primary/10 text-primary dark:text-heading"
-      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+  `no-print inline-flex h-12 items-center gap-2 rounded-t-3xl px-3 text-sm font-semibold transition-colors duration-150 sm:px-4 ${
+    isActive ? "bg-background text-heading" : "text-white hover:bg-white/15"
   }`;
 
-/** Shared top bar: brand, navigation and theme switch on every page. */
+/** Shared top bar: brand, theme switch, and the pages as index tabs joined to the sheet below. */
 const AppHeader = () => {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-        <NavLink to="/" className="flex min-h-[44px] items-center gap-2.5 rounded-xl pr-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-            <LuGraduationCap aria-hidden="true" className="h-5 w-5" />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-sm font-extrabold text-heading sm:text-base">Final Year</span>
-            <span className="block text-xs text-muted-foreground">Project Generator</span>
+    <header className="no-print cloth cloth-header sticky top-0 z-30 text-white">
+      <div className="mx-auto flex h-[61px] max-w-6xl items-end justify-between gap-1 px-3 sm:px-6">
+        <NavLink to="/" className="flex h-12 items-center gap-2 rounded-xl sm:gap-3 sm:pr-2">
+          {/* The label on the register's cover */}
+          <span aria-hidden="true" className="label-mark hidden min-[400px]:block" />
+          <span className="whitespace-nowrap font-display text-base font-bold leading-none sm:text-xl">
+            Final Year <span className="block sm:inline">Project Generator</span>
           </span>
         </NavLink>
 
-        <nav aria-label="Main" className="flex items-center gap-1">
+        <nav aria-label="Main" className="flex items-end sm:gap-1">
           <NavLink to="/" end className={navClass}>
             <LuClipboardList aria-hidden="true" className="h-4 w-4" />
             <span className="hidden sm:inline">Form</span>
@@ -45,7 +41,7 @@ const AppHeader = () => {
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            className="grid h-11 w-11 place-items-center rounded-xl text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
+            className="grid h-12 w-11 place-items-center rounded-xl text-white transition-colors duration-150 hover:bg-white/15"
           >
             {isDark ? <LuSun aria-hidden="true" className="h-5 w-5" /> : <LuMoon aria-hidden="true" className="h-5 w-5" />}
           </button>
