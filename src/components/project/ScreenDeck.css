@@ -1,0 +1,39 @@
+/* No fill-forwards: a transform left on the panel would trap position:fixed dialogs inside it. */
+.screen-panel {
+  animation: screen-in 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.screen-panel[data-direction="back"] {
+  --screen-from: -64px;
+}
+
+.screen-stagger > * {
+  animation: screen-item-in 420ms cubic-bezier(0.22, 1, 0.36, 1) 160ms backwards;
+}
+
+.screen-stagger > :nth-child(2) { animation-delay: 230ms; }
+.screen-stagger > :nth-child(3) { animation-delay: 300ms; }
+.screen-stagger > :nth-child(4) { animation-delay: 370ms; }
+.screen-stagger > :nth-child(n + 5) { animation-delay: 440ms; }
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--screen-from, 64px)) scale(0.98);
+    filter: blur(6px);
+  }
+}
+
+@keyframes screen-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-panel,
+  .screen-stagger > * {
+    animation: none;
+  }
+}

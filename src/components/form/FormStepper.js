@@ -3,7 +3,7 @@ import { LuCheck } from "react-icons/lu";
 
 /**
  * Step indicator for the multi-step form.
- * Mobile: "Step 2 of 7" + progress bar. Desktop: numbered steps.
+ * Mobile: "Step 2 of 4" + progress bar. Desktop: one labelled bar per step.
  * Completed steps are buttons so the student can jump back.
  */
 const FormStepper = ({ steps, current, onStepClick }) => {
@@ -19,69 +19,48 @@ const FormStepper = ({ steps, current, onStepClick }) => {
           <span className="text-muted-foreground">Step {current} of {total}</span>
         </div>
         <div
-          className="h-2 overflow-hidden rounded-full bg-muted"
+          className="h-1.5 overflow-hidden rounded-full bg-muted"
           role="progressbar"
           aria-valuemin={1}
           aria-valuemax={total}
           aria-valuenow={current}
           aria-label={`Step ${current} of ${total}`}
         >
-          <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${Math.max(percent, 6)}%` }} />
+          <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${Math.max(percent, 6)}%` }} />
         </div>
       </div>
 
       {/* Tablet / desktop */}
-      <ol className="hidden items-start sm:flex">
+      <ol className="hidden gap-2 sm:flex">
         {steps.map((step, i) => {
           const n = i + 1;
           const done = n < current;
           const active = n === current;
-          const Icon = step.icon;
-          const circle = (
-            <span
-              className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 text-sm font-bold transition-colors duration-200 ${
-                done
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : active
-                  ? "border-primary bg-card text-primary dark:text-heading"
-                  : "border-border bg-card text-muted-foreground"
-              }`}
-            >
-              {done ? <LuCheck aria-hidden="true" className="h-5 w-5" /> : <Icon aria-hidden="true" className="h-5 w-5" />}
-            </span>
-          );
+          const itemClass = `flex min-h-[44px] w-full items-center gap-1.5 border-t-4 pt-1 text-left text-sm transition-colors duration-200 ${
+            done
+              ? "border-primary font-medium text-foreground hover:text-primary dark:hover:text-heading"
+              : active
+              ? "border-primary font-bold text-heading"
+              : "border-border text-muted-foreground"
+          }`;
           return (
-            <li key={step.label} className="relative flex flex-1 flex-col items-center text-center">
-              {i > 0 && (
-                <span
-                  aria-hidden="true"
-                  className={`absolute right-1/2 top-5 h-0.5 w-full -translate-y-1/2 ${n <= current ? "bg-primary" : "bg-border"}`}
-                  style={{ marginRight: "1.25rem", width: "calc(100% - 2.5rem)" }}
-                />
-              )}
+            <li key={step.label} className="flex-1">
               {done ? (
                 <button
                   type="button"
                   onClick={() => onStepClick(n)}
-                  className="relative z-10 rounded-full"
+                  className={itemClass}
                   aria-label={`Go back to step ${n}: ${step.label} (completed)`}
                 >
-                  {circle}
+                  <LuCheck aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  {step.label}
                 </button>
               ) : (
-                <span className="relative z-10" aria-current={active ? "step" : undefined}>
-                  {circle}
+                <span className={itemClass} aria-current={active ? "step" : undefined}>
+                  <span aria-hidden="true">{n}. {step.label}</span>
                   <span className="sr-only">{`Step ${n}: ${step.label}${active ? " (current)" : ""}`}</span>
                 </span>
               )}
-              <span
-                aria-hidden="true"
-                className={`mt-2 hidden px-1 text-xs leading-tight md:block ${
-                  active ? "font-semibold text-foreground" : "text-muted-foreground"
-                }`}
-              >
-                {step.label}
-              </span>
             </li>
           );
         })}

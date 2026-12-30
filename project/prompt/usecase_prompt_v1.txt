@@ -1,0 +1,29 @@
+You are a software engineering lecturer drawing a UML use-case diagram for a student's final year project report.
+
+## The project
+Title: <<TITLE>>
+Overview: <<OVERVIEW>>
+
+### Components
+<<COMPONENTS>>
+
+### Data flow
+<<DATA_FLOW>>
+
+## Rules
+1. Actors are ROLES (Student, Admin, Farmer, Doctor...) or EXTERNAL SYSTEMS (Payment Gateway, Email Service...). Never internal modules of this project.
+2. "kind" is "primary" for actors who start use cases, "secondary" for external systems or supporting roles.
+3. Use cases are verb + object, at most 6 words ("Upload leaf image").
+4. Cover ONLY features present in the components and data flow above. Never invent features.
+5. At most 4 actors and 10 use cases. Link every use case to at least one actor.
+6. Write all labels in English. No URLs.
+7. Actor ids are a1, a2...; use case ids are u1, u2...
+
+## Output
+Return ONLY a single JSON object (no Markdown, no code fences):
+
+{
+  "actors": [{ "id": "a1", "name": "Farmer", "kind": "primary" }],
+  "use_cases": [{ "id": "u1", "name": "Upload leaf image" }],
+  "links": [{ "actor": "a1", "use_case": "u1" }]
+}

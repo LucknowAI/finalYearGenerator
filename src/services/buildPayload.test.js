@@ -57,7 +57,7 @@ test("result settings and trimmed api key", () => {
   expect(p.num_ideas).toBe(1);
   expect(p.difficulty).toBe("hard");
   expect(p.language).toBe("hindi");
-  expect(p.model_name).toBeNull();
+  expect(p).not.toHaveProperty("model_name");
 });
 
 test("defaults when settings are missing", () => {
@@ -69,8 +69,8 @@ test("defaults when settings are missing", () => {
   expect(p.project_type).toBeNull();
 });
 
-test("custom model name is passed through", () => {
-  expect(buildPayload({ modelName: " gemini/x " }).model_name).toBe("gemini/x");
+test("a model name (e.g. from an old saved draft) is never sent", () => {
+  expect(buildPayload({ modelName: "gemini/x" })).not.toHaveProperty("model_name");
 });
 
 test("describeSettings", () => {

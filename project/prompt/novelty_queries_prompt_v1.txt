@@ -1,0 +1,13 @@
+A final year computer science student wants to check whether their project idea already exists.
+
+## The idea
+Title: <<TITLE>>
+
+<<IDEA>>
+
+## Task
+Write 2-3 short English search queries (3-8 words each) to find existing papers and GitHub projects like this idea. Cover the core problem and the main technique.
+
+Return ONLY a single JSON object (no Markdown, no code fences):
+
+{ "queries": ["...", "...", "..."] }

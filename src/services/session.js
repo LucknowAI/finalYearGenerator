@@ -19,6 +19,3 @@ export const setSessionKey = (key) => {
 
 /** The API key for this tab, if the student has given one since the page loaded. */
 export const getApiKey = () => (lastPayload && lastPayload.api_key) || sessionKey;
-
-/** The model the student chose in the form, if any. */
-export const getModelName = () => (lastPayload && lastPayload.model_name) || null;

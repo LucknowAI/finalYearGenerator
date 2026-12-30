@@ -44,7 +44,7 @@ const ChecklistGroup = ({
 					return (
 						<label
 							key={option.value}
-							className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border focus-within:ring-2 focus-within:ring-primary/40 focus-within:ring-offset-2 px-4 text-sm font-medium transition-colors duration-150 ${
+							className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border focus-within:ring-2 focus-within:ring-primary/40 focus-within:ring-offset-2 px-4 text-sm font-medium transition-colors duration-150 ${
 								checked
 									? "border-primary bg-primary text-primary-foreground"
 									: error
