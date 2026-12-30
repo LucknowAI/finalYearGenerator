@@ -91,7 +91,7 @@ const HistoryPage = () => {
         <div className="border-t border-border pt-6">
           <p className="mb-1 font-display text-xl font-semibold text-heading">No saved ideas yet</p>
           <p className="mb-6 text-sm text-muted-foreground">Your generated project ideas will appear here.</p>
-          <Link to="/" className={primaryBtn}>
+          <Link to="/form" className={primaryBtn}>
             <LuSparkles aria-hidden="true" className="h-4 w-4" />
             Generate my first ideas
           </Link>

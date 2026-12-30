@@ -100,7 +100,7 @@ const ProjectsPage = () => {
           <p className="mb-6 text-sm text-muted-foreground">
             Generate ideas, then press “Start this project” on the one you like.
           </p>
-          <Link to="/" className={primaryBtn}>Generate ideas</Link>
+          <Link to="/form" className={primaryBtn}>Generate ideas</Link>
         </div>
       ) : (
         <>

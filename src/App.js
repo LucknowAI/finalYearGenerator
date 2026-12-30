@@ -1,4 +1,5 @@
-import { Outlet, Routes, Route } from "react-router-dom";
+import { useLayoutEffect } from "react";
+import { Outlet, Routes, Route, useLocation, useNavigationType } from "react-router-dom";
 import HomeEnhanced from "./pages/HomeEnhanced";
 import ResultPage from "./pages/ResultPage";
 import HistoryPage from "./pages/HistoryPage";
@@ -9,18 +10,31 @@ import ReportPage from "./pages/ReportPage";
 import CareerPage from "./pages/CareerPage";
 import SharedReportPage from "./pages/SharedReportPage";
 import JoinPage from "./pages/JoinPage";
+import LandingPage from "./pages/LandingPage";
+import LoginPage from "./pages/LoginPage";
 import TeamPage from "./pages/TeamPage";
+import BookStage from "./components/book/BookStage";
 import AppHeader from "./components/layout/AppHeader";
 import { ThemeModeProvider } from "./hooks/useTheme";
 
-/** Every page except the home page is one full-width sheet of the register. */
+/** Every page except the landing, login and form pages is one full-width sheet of the register. */
 const Sheet = () => (
 	<div className="sheet mx-auto max-w-6xl">
 		<Outlet />
 	</div>
 );
 
+/** A new page starts at its top. Back and forward keep the browser's own position. This runs before a page's own effects, which may scroll to a task. */
+const useScrollToTop = () => {
+	const { pathname } = useLocation();
+	const type = useNavigationType();
+	useLayoutEffect(() => {
+		if (type === "PUSH") window.scrollTo(0, 0);
+	}, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+};
+
 const App = () => {
+	useScrollToTop();
 	return (
 		<ThemeModeProvider>
 			<div className="cloth min-h-dvh text-foreground">
@@ -33,7 +47,11 @@ const App = () => {
 				<AppHeader />
 				<main id="main" tabIndex={-1} className="outline-none">
 					<Routes>
-						<Route path="/" element={<HomeEnhanced />} />
+						<Route element={<BookStage />}>
+							<Route path="/" element={<LandingPage />} />
+							<Route path="/login" element={<LoginPage />} />
+						</Route>
+						<Route path="/form" element={<HomeEnhanced />} />
 						<Route element={<Sheet />}>
 							<Route path="/result" element={<ResultPage />} />
 							<Route path="/history" element={<HistoryPage />} />

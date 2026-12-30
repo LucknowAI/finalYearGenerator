@@ -315,7 +315,7 @@ const ResultPage = () => {
                 Try again
               </button>
             )}
-            <Link to="/" className={error && canRegenerate ? secondaryBtn : primaryBtn}>
+            <Link to="/form" className={error && canRegenerate ? secondaryBtn : primaryBtn}>
               <LuArrowLeft aria-hidden="true" className="h-4 w-4" />
               Go to the form
             </Link>
@@ -404,7 +404,7 @@ const ResultPage = () => {
       <IdeaList markdown={markdown} resultId={entry ? entry.id : null} />
 
       <div className="no-print mt-8">
-        <Link to="/" className={secondaryBtn}>
+        <Link to="/form" className={secondaryBtn}>
           <LuArrowLeft aria-hidden="true" className="h-4 w-4" />
           Edit my answers
         </Link>

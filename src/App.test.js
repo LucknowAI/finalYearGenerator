@@ -28,7 +28,7 @@ test("history page lists saved results and supports undo after delete", () => {
 });
 
 test("form shows an error summary and inline errors for missing fields", () => {
-  renderAt("/");
+  renderAt("/form");
   fireEvent.click(screen.getByRole("button", { name: /next/i }));
 
   const summary = screen.getByRole("alert");
@@ -45,7 +45,7 @@ test("form shows an error summary and inline errors for missing fields", () => {
 });
 
 test("API key can be shown and hidden", () => {
-  renderAt("/");
+  renderAt("/form");
   const keyInput = screen.getByLabelText(/api key/i, { selector: "input" });
   expect(keyInput).toHaveAttribute("type", "password");
   fireEvent.click(screen.getByRole("button", { name: /show api key/i }));
@@ -53,7 +53,7 @@ test("API key can be shown and hidden", () => {
 });
 
 test("header has navigation and a theme switch", () => {
-  renderAt("/");
+  renderAt("/form");
   const nav = screen.getByRole("navigation", { name: "Main" });
   fireEvent.click(within(nav).getByRole("button", { name: /switch to dark mode/i }));
   expect(document.documentElement).toHaveClass("dark");
@@ -62,7 +62,7 @@ test("header has navigation and a theme switch", () => {
 });
 
 test("the short form reaches the last step with only the required answers", () => {
-  renderAt("/");
+  renderAt("/form");
   fireEvent.change(screen.getByLabelText(/api key/i, { selector: "input" }), { target: { value: "k" } });
   fireEvent.click(screen.getByLabelText("3rd Year"));
   fireEvent.click(screen.getByRole("button", { name: /next: skills/i }));
@@ -83,7 +83,7 @@ test("the short form reaches the last step with only the required answers", () =
 });
 
 test("suggestion chips fill a text answer", () => {
-  renderAt("/");
+  renderAt("/form");
   const input = screen.getByLabelText(/what do you enjoy/i, { selector: "input" });
   fireEvent.click(screen.getByRole("button", { name: "Web apps" }));
   fireEvent.click(screen.getByRole("button", { name: "Cloud" }));

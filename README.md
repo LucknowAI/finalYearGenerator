@@ -38,7 +38,9 @@ answers and sends it to a pre-trained LLM using the **student's own API key**.
 
 ```
 src/
-  pages/HomeEnhanced.js     # the form
+  pages/LandingPage.js      # / : what the app does
+  components/book/          # the 3D book behind / and /login (three.js, loaded only there)
+  pages/HomeEnhanced.js     # /form : the form
   pages/ResultPage.js       # result + actions
   pages/HistoryPage.js      # saved results
   data/formOptions.js       # form options and labels (single source of truth)
@@ -48,6 +50,7 @@ src/
   services/projects.js      # started projects in localStorage
   pages/TeamPage.js         # shared tracker, team register, settings
   pages/JoinPage.js         # opens an invite link
+  pages/LoginPage.js        # GitHub login, or who is logged in
   services/supabase.js      # Supabase connection and GitHub login
   services/team.js          # one function per database function
 project/
@@ -123,13 +126,14 @@ the app works as before and shows nothing about teams.
 4. **Turn on GitHub login.** In Supabase, open Authentication > Sign In / Providers > GitHub, enable it, and paste the
    client ID and secret. The secret goes only here, never into this repository.
 5. **Allow your site's addresses.** In Authentication > URL Configuration, set **Site URL** to your site and add these
-   redirect URLs. Add the same four for `http://localhost:3000` if you develop locally.
+   redirect URLs. Add the same five for `http://localhost:3000` if you develop locally.
 
    ```
    <site>/join
    <site>/team/**
    <site>/projects
    <site>/project/**
+   <site>/form
    ```
 
    If one is missing, people land on the Site URL after logging in instead of where they started.

@@ -1,6 +1,7 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-import { LuHistory, LuMoon, LuSun, LuClipboardList, LuFolderKanban } from "react-icons/lu";
+import { LuHistory, LuMoon, LuSun, LuClipboardList, LuFolderKanban, LuUser } from "react-icons/lu";
+import useSession from "../../hooks/useSession";
 import useTheme from "../../hooks/useTheme";
 
 const navClass = ({ isActive }) =>
@@ -12,6 +13,7 @@ const navClass = ({ isActive }) =>
 const AppHeader = () => {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
+  const { enabled, session } = useSession();
 
   return (
     <header className="no-print cloth cloth-header sticky top-0 z-30 text-white">
@@ -25,18 +27,24 @@ const AppHeader = () => {
         </NavLink>
 
         <nav aria-label="Main" className="flex items-end sm:gap-1">
-          <NavLink to="/" end className={navClass}>
+          <NavLink to="/form" className={navClass}>
             <LuClipboardList aria-hidden="true" className="h-4 w-4" />
-            <span className="hidden sm:inline">Form</span>
+            <span className="sr-only md:not-sr-only">Form</span>
           </NavLink>
           <NavLink to="/projects" className={navClass}>
             <LuFolderKanban aria-hidden="true" className="h-4 w-4" />
-            <span className="hidden sm:inline">Projects</span>
+            <span className="sr-only md:not-sr-only">Projects</span>
           </NavLink>
           <NavLink to="/history" className={navClass}>
             <LuHistory aria-hidden="true" className="h-4 w-4" />
-            <span className="hidden sm:inline">History</span>
+            <span className="sr-only md:not-sr-only">History</span>
           </NavLink>
+          {enabled && (
+            <NavLink to="/login" className={navClass}>
+              <LuUser aria-hidden="true" className="h-4 w-4" />
+              <span className="sr-only whitespace-nowrap lg:not-sr-only">{session ? "Account" : "Log in"}</span>
+            </NavLink>
+          )}
           <button
             type="button"
             onClick={toggleTheme}
