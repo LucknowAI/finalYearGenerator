@@ -4,7 +4,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
-  LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper,
+  LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper, LuPresentation,
   LuShuffle, LuSkipForward, LuWorkflow, LuNotebookPen, LuBriefcase, LuNetwork, LuCopy, LuCheck, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert, LuUsers,
 } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
@@ -580,7 +580,10 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onPro
             <LuPartyPopper aria-hidden="true" className="h-5 w-5" />
             Project complete! Time to polish your report and prepare for the viva.
           </p>
-          <Link to={`/project/${project.id}/career`} className={`no-print ${primaryBtn}`}>
+          <Link to={`/project/${project.id}/ppt`} className={`no-print ${primaryBtn}`}>
+            <LuPresentation aria-hidden="true" className="h-4 w-4" /> Make the PPT
+          </Link>
+          <Link to={`/project/${project.id}/career`} className={`no-print ${secondaryBtn}`}>
             <LuBriefcase aria-hidden="true" className="h-4 w-4" /> Get resume bullets
           </Link>
         </div>
@@ -885,6 +888,11 @@ const ProjectPage = () => {
           <Link to={`/project/${project.id}/career`} className={secondaryBtn}>
             <LuBriefcase aria-hidden="true" className="h-4 w-4" /> Project to job
           </Link>
+          {build.percent === 100 && (
+            <Link to={`/project/${project.id}/ppt`} className={secondaryBtn}>
+              <LuPresentation aria-hidden="true" className="h-4 w-4" /> Make the PPT
+            </Link>
+          )}
           {inTeam ? (
             <Link to={`/team/${project.teamId}`} className={secondaryBtn}>
               <LuUsers aria-hidden="true" className="h-4 w-4" /> Open team tracker

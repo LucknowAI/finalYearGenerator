@@ -4,6 +4,7 @@ import { cleanVivas, MAX_VIVAS } from "./viva";
 import { validateCompact } from "./shareLink";
 import { cleanNovelty } from "./novelty";
 import { cleanCareerKit } from "./career";
+import { removeShots } from "./screenshots";
 
 const PROJECTS_KEY = "fyg.projects";
 const DEFAULT_WEEKS = 14;
@@ -98,6 +99,7 @@ const newProject = ({ title, ideaMarkdown, sourceResultId, plan, model, duration
     reports: [],         // logbook: [{ id, createdAt, from, to, text, aiSummary }], newest last
     novelty: null,       // { checkedAt, queries, sources, sourcesUnavailable, analysis, message }
     careerKit: null,     // { createdAt, taskIds, bullets, post, questions } from completed tasks (see career.js)
+    presentation: null,  // answers for the final PPT (see presentation.js)
     teamId: null,        // the shared team this project belongs to (see team.js)
   };
 };
@@ -353,7 +355,10 @@ export const saveTeamCopy = (teamId, teamProject) => {
 /** Keep a team project as a normal project of one's own. */
 export const detachTeam = (id) => updateProject(id, { teamId: null });
 
-export const deleteProject = (id) => write(read().filter((p) => p.id !== id));
+export const deleteProject = (id) => {
+  removeShots(id); // its presentation screenshots are stored apart (screenshots.js)
+  return write(read().filter((p) => p.id !== id));
+};
 
 // ---- progress helpers ----
 const countDone = (ids, done) => ids.filter((id) => done && done[id]).length;
@@ -482,6 +487,19 @@ const cleanDismissed = (v) =>
 
 export const REPORT_INFO_KEYS = ["studentNames", "rollNumbers", "guideName", "college", "department", "projectTitle"];
 export const MAX_REPORTS = 20;
+/** The student's own answers for the final presentation, with the longest each may be. */
+export const PRESENTATION_LIMITS = {
+  session: 20, why: 600, users: 300, gap: 600, novelty: 600, features: 1500,
+  testing: 900, results: 400, challenge: 900, limitations: 600, future: 600, team: 900,
+};
+
+// empty strings stay: an answer the student cleared must not be filled in again
+const cleanPresentation = (v) =>
+  isObject(v)
+    ? Object.fromEntries(Object.entries(PRESENTATION_LIMITS)
+      .filter(([k]) => typeof v[k] === "string")
+      .map(([k, max]) => [k, v[k].slice(0, max)]))
+    : null;
 
 const cleanReportInfo = (v) =>
   isObject(v)
@@ -557,6 +575,7 @@ const cleanProject = (p) => {
     pushEvidence: cleanEvidence(p.pushEvidence, plan),
     dismissedMatches: cleanDismissed(p.dismissedMatches),
     reportInfo: cleanReportInfo(p.reportInfo),
+    presentation: cleanPresentation(p.presentation),
     reports: cleanReports(p.reports),
     novelty: cleanNovelty(p.novelty),
     careerKit: cleanCareerKit(p.careerKit),

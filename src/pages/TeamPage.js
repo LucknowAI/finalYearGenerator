@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { LuArrowLeft, LuBookOpen, LuGithub, LuGraduationCap, LuNotebookPen, LuTriangleAlert } from "react-icons/lu";
+import { LuArrowLeft, LuBookOpen, LuGithub, LuGraduationCap, LuNotebookPen, LuPresentation, LuTriangleAlert } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
 import TeamMembers from "../components/team/TeamMembers";
 import TeamSettings from "../components/team/TeamSettings";
@@ -165,6 +165,11 @@ const Team = ({ teamId, snapshot, loadError, refresh, run }) => {
           <Link to={`/project/${copy.id}/report`} className={secondaryBtn}>
             <LuNotebookPen aria-hidden="true" className="h-4 w-4" /> Weekly report
           </Link>
+          {progress.percent === 100 && (
+            <Link to={`/project/${copy.id}/ppt`} className={secondaryBtn}>
+              <LuPresentation aria-hidden="true" className="h-4 w-4" /> Make the PPT
+            </Link>
+          )}
         </nav>
       )}
       {!hasRoom && (

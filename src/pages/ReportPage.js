@@ -13,7 +13,7 @@ import "./ResultPage.css";
 import "./ReportPage.css";
 
 const DAY = 24 * 60 * 60 * 1000;
-const INFO_LABELS = {
+export const INFO_LABELS = {
   studentNames: "Student name(s)",
   rollNumbers: "Roll number(s)",
   guideName: "Guide",

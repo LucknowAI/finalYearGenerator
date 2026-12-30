@@ -320,3 +320,16 @@ test("Escape closes the re-plan dialog", () => {
   fireEvent.keyDown(window, { key: "Escape" });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+test("the PPT is offered only once every build task is done", () => {
+  const p = createProject({ title: "Crop Doctor", plan: PLAN });
+  toggleTask(p.id, "r-0-0");
+  const view = renderProject(p.id);
+  expect(screen.queryByRole("link", { name: /make the ppt/i })).not.toBeInTheDocument();
+
+  view.unmount();
+  toggleTask(p.id, "r-0-1");
+  renderProject(p.id);
+  const links = screen.getAllByRole("link", { name: /make the ppt/i });
+  links.forEach((link) => expect(link).toHaveAttribute("href", `/project/${p.id}/ppt`));
+});

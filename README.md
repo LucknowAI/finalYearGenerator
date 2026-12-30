@@ -20,6 +20,8 @@ answers and sends it to a pre-trained LLM using the **student's own API key**.
 - Every roadmap task has a **"How to do it" brief**: steps, possible changes and when it is done
 - **AI mentor chatbot** for doubts about the whole project or one task (chats are saved in the browser)
 - Mark each task as **pushed to GitHub** and save the project's repository link
+- **Final presentation**: once every build task is done, answer a few questions, add screenshots and download an
+  editable PowerPoint. It is made in the browser from the saved plan and the answers, without any AI call
 - **Team projects** (optional, [needs setup](#team-projects-optional)): invite teammates with a link, log in with
   GitHub, assign tasks with due dates, comment, and see who finished what and which commits belong to it
 - Result page: **Download as Markdown**, **Copy**, **Print / Save as PDF**, **Regenerate**
@@ -48,6 +50,9 @@ src/
   services/generate.js      # calls the backend
   services/storage.js       # draft / history in localStorage
   services/projects.js      # started projects in localStorage
+  pages/PresentationPage.js # /project/:id/ppt : questions for the final presentation
+  services/presentation.js  # the slides and the .pptx file (pptxgenjs, loaded only on download)
+  services/screenshots.js   # screenshots for the presentation, kept in IndexedDB
   pages/TeamPage.js         # shared tracker, team register, settings
   pages/JoinPage.js         # opens an invite link
   pages/LoginPage.js        # GitHub login, or who is logged in

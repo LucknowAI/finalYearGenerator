@@ -386,3 +386,16 @@ test("detachTeam turns the copy into a normal project", () => {
   expect(getTeamCopy(TEAM_ID)).toBeNull();
   expect(getProject(copy.id).done).toEqual({ "r-0-1": true });
 });
+
+test("presentation answers survive a backup, and nothing else gets in with them", () => {
+  window.localStorage.clear();
+  const answered = createProject({ title: "Crop", plan: SAMPLE_PLAN });
+  const fresh = createProject({ title: "New", plan: SAMPLE_PLAN });
+  updateProject(answered.id, { presentation: { why: "x".repeat(700), features: "", session: 5, extra: "no" } });
+  const backup = exportProjects();
+  window.localStorage.clear();
+  importProjects(backup);
+  // an answer the student cleared stays cleared
+  expect(getProject(answered.id).presentation).toEqual({ why: "x".repeat(600), features: "" });
+  expect(getProject(fresh.id).presentation).toBeNull();
+});

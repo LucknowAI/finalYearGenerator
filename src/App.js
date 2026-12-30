@@ -8,6 +8,7 @@ import ProjectsPage from "./pages/ProjectsPage";
 import VivaPage from "./pages/VivaPage";
 import ReportPage from "./pages/ReportPage";
 import CareerPage from "./pages/CareerPage";
+import PresentationPage from "./pages/PresentationPage";
 import SharedReportPage from "./pages/SharedReportPage";
 import JoinPage from "./pages/JoinPage";
 import LandingPage from "./pages/LandingPage";
@@ -60,6 +61,7 @@ const App = () => {
 							<Route path="/project/:id/viva" element={<VivaPage />} />
 							<Route path="/project/:id/report" element={<ReportPage />} />
 							<Route path="/project/:id/career" element={<CareerPage />} />
+							<Route path="/project/:id/ppt" element={<PresentationPage />} />
 							<Route path="/report/view" element={<SharedReportPage />} />
 							<Route path="/join" element={<JoinPage />} />
 							<Route path="/team/:teamId" element={<TeamPage />} />
