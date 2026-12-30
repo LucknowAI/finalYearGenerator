@@ -6,6 +6,7 @@ const API = "https://api.github.com";
 const DAY = 24 * 60 * 60 * 1000;
 export const MAX_COMMITS = 300;
 export const REFRESH_COOLDOWN_MS = 2 * 60 * 1000;
+export const TASK_TAG = /#T(\d{1,2})-(\d{1,2})(?!\d)/gi;
 
 /** { owner, repo } from a GitHub link, or null. */
 export const parseRepo = (repoUrl) => {
@@ -30,7 +31,7 @@ export const taskTag = (taskId, project) => {
 /** Task ids whose tag appears in a commit message (#T3-2 does not match #T3-21). */
 export const findTaggedTasks = (message, project) => {
   const found = [];
-  const re = /#T(\d{1,2})-(\d{1,2})(?!\d)/gi;
+  const re = new RegExp(TASK_TAG);
   const roadmap = (project.plan && project.plan.roadmap) || [];
   let m;
   while ((m = re.exec(message || "")) !== null) {
@@ -154,6 +155,10 @@ const trimCommit = (c) => ({
   message: String((c.commit && c.commit.message) || "").split("\n")[0].slice(0, 120),
   date: (c.commit && ((c.commit.author && c.commit.author.date) || (c.commit.committer && c.commit.committer.date))) || "",
   url: typeof c.html_url === "string" && c.html_url.startsWith("https://github.com/") ? c.html_url : "",
+  // the GitHub account; empty when the commit email belongs to no account
+  authorId: c.author && c.author.id ? String(c.author.id) : "",
+  authorLogin: String((c.author && c.author.login) || "").slice(0, 60),
+  authorName: String((c.commit && c.commit.author && c.commit.author.name) || "").slice(0, 100),
 });
 
 /**

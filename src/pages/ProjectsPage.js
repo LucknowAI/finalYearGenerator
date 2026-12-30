@@ -4,6 +4,8 @@ import { LuDownload, LuTrash2, LuUpload } from "react-icons/lu";
 import {
   buildProgress, deleteProject, exportProjects, importProjects, isBuildUnlocked, learningProgress, listProjects,
 } from "../services/projects";
+import { isTeamEnabled } from "../services/supabase";
+import TeamList from "../components/team/TeamList";
 import { primaryBtn, secondaryBtn } from "./ResultPage";
 
 const downloadBackup = () => {
@@ -63,8 +65,10 @@ const ProjectsPage = () => {
     <div>
       <h1 className="mb-2 text-3xl font-bold text-heading sm:text-4xl">My projects</h1>
       <p className="mb-5 max-w-[72ch] text-sm text-muted-foreground">
-        Projects you started, with your learning and build progress. Saved in this browser only, so download a backup
-        before clearing your browser or switching laptops.
+        Projects you started, with your learning and build progress.{" "}
+        {isTeamEnabled()
+          ? "They are saved in this browser, and team projects are also saved online. Download a backup before clearing your browser or switching laptops."
+          : "Saved in this browser only, so download a backup before clearing your browser or switching laptops."}
       </p>
 
       <div className="mb-6 flex flex-wrap gap-2">
@@ -112,7 +116,7 @@ const ProjectsPage = () => {
                 <Link to={`/project/${project.id}`} className={`block min-h-[72px] min-w-0 flex-1 py-4 ${COLUMNS}`}>
                   <span className="block min-w-0">
                     <span className="block font-display text-lg font-semibold leading-7 text-heading">{project.title}</span>
-                    <span className="block text-sm text-muted-foreground">{isBuildUnlocked(project) ? "Building" : "Learning"}</span>
+                    <span className="block text-sm text-muted-foreground">{isBuildUnlocked(project) ? "Building" : "Learning"}{project.teamId && isTeamEnabled() && " with a team"}</span>
                   </span>
                   <span className="mt-2 flex gap-6 sm:contents">
                     <Progress label="Learning" percent={learningProgress(project).percent} />
@@ -139,6 +143,8 @@ const ProjectsPage = () => {
           </ul>
         </>
       )}
+
+      <TeamList />
     </div>
   );
 };

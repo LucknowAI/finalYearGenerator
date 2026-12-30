@@ -72,6 +72,8 @@ A "Add to calendar (.ics)" button on `ProjectPage` (roadmap header) that downloa
 
 ## 7C. Team mode: assign tasks to members, no AI
 
+> Replaced by team projects, which are shared online. See "Team projects (optional)" in the main `README.md`. Do not build the local version below.
+
 Many final year projects are done by teams of 2–4. The form already asks team vs individual (check `src/data/formOptions.js` and `FormData` in `project/main.py` for the exact field), but the tracker ignores it.
 
 ### Data, in `projects.js` and sanitized in `cleanProject`

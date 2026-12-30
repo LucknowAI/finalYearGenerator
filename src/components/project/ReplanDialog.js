@@ -14,7 +14,8 @@ const KIND = {
 
 /**
  * Modal: optional note -> AI re-plan of the unfinished tasks -> preview -> apply.
- * Escape closes it; focus moves in on open and back to the opener on close.
+ * onApply may return a promise of { ok, error }: a new plan that was not saved stays
+ * here to be tried again. Escape closes it; focus moves in on open and back to the opener on close.
  */
 const ReplanDialog = ({ project, weeksLeft, onApply, onClose }) => {
   const [note, setNote] = useState("");
@@ -34,6 +35,14 @@ const ReplanDialog = ({ project, weeksLeft, onApply, onClose }) => {
       if (opener && opener.focus) opener.focus();
     };
   }, [onClose]);
+
+  const apply = async () => {
+    setBusy(true);
+    setError("");
+    const result = await onApply(replan);
+    setBusy(false);
+    if (result && !result.ok) setError(result.error || "");
+  };
 
   const run = async () => {
     setBusy(true);
@@ -147,10 +156,13 @@ const ReplanDialog = ({ project, weeksLeft, onApply, onClose }) => {
           )}
         </div>
 
+        {replan && error && (
+          <p role="alert" className="mx-4 mb-4 rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive">{error}</p>
+        )}
         <div className="flex flex-wrap justify-end gap-2 border-t border-border p-4">
           <button type="button" className={secondaryBtn} onClick={onClose}>Cancel</button>
           {replan ? (
-            <button type="button" className={primaryBtn} onClick={() => onApply(replan)}>Apply new plan</button>
+            <button type="button" className={primaryBtn} onClick={apply} disabled={busy}>{busy ? "Saving…" : "Apply new plan"}</button>
           ) : (
             <button type="button" className={primaryBtn} onClick={run} disabled={busy || !hasKey}>
               {error ? "Try again" : "Re-plan"}

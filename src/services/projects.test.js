@@ -303,3 +303,86 @@ test("novelty is sanitized on import", () => {
   expect(n.sources.map((s) => s.id)).toEqual(["S1"]);
   expect(n.analysis.closest).toEqual([]);
 });
+
+// ---------------------------------------------------------------- team projects
+import { detachTeam, getTeamCopy, saveTeamCopy } from "./projects";
+
+const TEAM_ID = "11111111-2222-4333-8444-555555555555";
+const teamProject = (extra = {}) => ({
+  id: "team-x", title: "Team crop", plan: withTaskIds(SAMPLE_PLAN), startedAt: "2026-01-05T00:00:00Z", durationWeeks: 8,
+  done: { "r-0-1": true }, doneAt: { "r-0-1": "2026-01-06T00:00:00Z" }, pushed: { "r-0-1": true },
+  pushEvidence: { "r-0-1": { sha: "abcdef0", url: "https://github.com/a/b/commit/abcdef0", source: "tag" } },
+  repoUrl: "https://github.com/a/b", githubCache: null, ...extra,
+});
+
+test("teamId starts empty, survives a backup, and only a uuid is imported", () => {
+  const p = createProject({ title: "X", plan: SAMPLE_PLAN });
+  expect(p.teamId).toBeNull();
+  updateProject(p.id, { teamId: TEAM_ID });
+  const backup = exportProjects();
+  window.localStorage.clear();
+  importProjects(backup);
+  expect(getProject(p.id).teamId).toBe(TEAM_ID);
+  importProjects(backup.replace(TEAM_ID, "../../evil"));
+  expect(getProject(p.id).teamId).toBeNull();
+});
+
+test("saveTeamCopy updates the shared part and keeps what is personal", () => {
+  const p = createProject({ title: "Mine", plan: SAMPLE_PLAN, ideaMarkdown: "idea" });
+  toggleTask(p.id, "l-1-0");
+  toggleTask(p.id, "r-0-0"); // the team says this one is not done
+  saveChat(p.id, "project", [{ role: "user", content: "hi" }]);
+  updateProject(p.id, { teamId: TEAM_ID, reports: [{ id: "r" }], vivas: [{ id: "v" }] });
+  const copy = saveTeamCopy(TEAM_ID, teamProject());
+  expect(copy).toEqual(getProject(p.id));
+  expect(copy).toMatchObject({
+    id: p.id, title: "Team crop", ideaMarkdown: "idea", durationWeeks: 8, startedAt: "2026-01-05T00:00:00Z",
+    pushed: { "r-0-1": true }, reports: [{ id: "r" }], vivas: [{ id: "v" }], chats: { project: [{ role: "user", content: "hi" }] },
+  });
+  expect(copy.done).toEqual({ "l-1-0": true, "r-0-1": true });
+  expect(Object.keys(copy.doneAt).sort()).toEqual(["l-1-0", "r-0-1"]);
+  expect(listProjects()).toHaveLength(1);
+});
+
+test("saveTeamCopy keeps marks made by hand, and drops a commit the team unlinked", () => {
+  const p = createProject({ title: "Mine", plan: SAMPLE_PLAN });
+  updateProject(p.id, { teamId: TEAM_ID, pushed: { "r-0-0": true, "r-0-1": true }, pushEvidence: teamProject().pushEvidence });
+  const copy = saveTeamCopy(TEAM_ID, teamProject({ pushed: {}, pushEvidence: {} }));
+  expect(copy).toMatchObject({ pushed: { "r-0-0": true }, pushEvidence: {} });
+  expect(copy.pushed["r-0-1"]).toBeUndefined();
+});
+
+test("saveTeamCopy keeps fetched commits unless the repo changed", () => {
+  const cache = { repo: "a/b", fetchedAt: "2026-01-06T00:00:00Z", commits: [] };
+  saveTeamCopy(TEAM_ID, teamProject({ githubCache: cache }));
+  expect(saveTeamCopy(TEAM_ID, teamProject()).githubCache).toEqual(cache);
+  expect(saveTeamCopy(TEAM_ID, teamProject({ repoUrl: "https://github.com/a/c" })).githubCache).toBeNull();
+});
+
+test("saveTeamCopy adds a copy when there is room, and never drops a project", () => {
+  const first = saveTeamCopy(TEAM_ID, teamProject());
+  expect(first).toMatchObject({ teamId: TEAM_ID, title: "Team crop", stage: "learn", chats: {} });
+  expect(getTeamCopy(TEAM_ID)).toEqual(first);
+  expect(getTeamCopy(null)).toBeNull();
+
+  window.localStorage.clear();
+  for (let i = 0; i < MAX_PROJECTS; i += 1) createProject({ title: `P${i}`, plan: SAMPLE_PLAN });
+  const before = window.localStorage.getItem("fyg.projects");
+  expect(saveTeamCopy(TEAM_ID, teamProject())).toBeNull();
+  expect(window.localStorage.getItem("fyg.projects")).toBe(before);
+});
+
+test("saveTeamCopy drops nothing when the browser storage is full", () => {
+  createProject({ title: "Keep me", plan: SAMPLE_PLAN });
+  const spy = jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+  expect(saveTeamCopy(TEAM_ID, teamProject())).toBeNull();
+  spy.mockRestore();
+  expect(listProjects().map((p) => p.title)).toEqual(["Keep me"]);
+});
+
+test("detachTeam turns the copy into a normal project", () => {
+  const copy = saveTeamCopy(TEAM_ID, teamProject());
+  expect(detachTeam(copy.id).teamId).toBeNull();
+  expect(getTeamCopy(TEAM_ID)).toBeNull();
+  expect(getProject(copy.id).done).toEqual({ "r-0-1": true });
+});

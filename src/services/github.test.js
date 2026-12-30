@@ -107,7 +107,7 @@ test("loadRepoActivity: paging, trimming and request privacy", async () => {
   const r = await loadRepoActivity(project(), { force: true, fetchImpl });
   expect(r.ok).toBe(true);
   expect(r.commits).toHaveLength(101);
-  expect(r.commits[0]).toEqual({ sha: "abcdef0", message: "msg 0", date: "2026-01-06T10:00:00Z", url: "https://github.com/asha/crop/commit/0" });
+  expect(r.commits[0]).toEqual({ sha: "abcdef0", message: "msg 0", date: "2026-01-06T10:00:00Z", url: "https://github.com/asha/crop/commit/0", authorId: "", authorLogin: "", authorName: "" });
   expect(fetchImpl.mock.calls[1][0]).toMatch(/^https:\/\/api\.github\.com\/repos\/asha\/crop\/commits\?per_page=100&since=.*&page=1$/);
   expect(fetchImpl.mock.calls[0][1]).toEqual({ headers: { Accept: "application/vnd.github+json" } });
 });
@@ -133,4 +133,14 @@ test("loadRepoActivity errors: 404, rate limit, empty repo, network, cooldown", 
   r = await loadRepoActivity(cached, { fetchImpl: never, now });
   expect(r).toMatchObject({ ok: true, cached: true, commits: [{ sha: "c" }] });
   expect(never).not.toHaveBeenCalled();
+});
+
+test("commits carry the GitHub account and the git name of their author", async () => {
+  const linked = { ...commit(1), author: { id: 583231, login: "Asha-K" } };
+  linked.commit = { ...linked.commit, author: { ...linked.commit.author, name: "Asha K" } };
+  const unknown = { ...commit(2), author: null };
+  const fetchImpl = jest.fn().mockResolvedValueOnce(res(200, {})).mockResolvedValueOnce(res(200, [linked, unknown]));
+  const { commits } = await loadRepoActivity(project(), { force: true, fetchImpl });
+  expect(commits[0]).toMatchObject({ authorId: "583231", authorLogin: "Asha-K", authorName: "Asha K" });
+  expect(commits[1]).toMatchObject({ authorId: "", authorLogin: "", authorName: "" });
 });

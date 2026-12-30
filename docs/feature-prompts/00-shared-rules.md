@@ -25,6 +25,8 @@ Final Year Project Generator: a student fills a profile form, then the AI sugges
 | `src/services/generate.js` | Internal `post(url, payload, onDelta)` helper; `requestProjectPlan`, `requestProjectChat` |
 | `src/services/session.js` | `getApiKey()`. The key lives in memory only and is never saved. |
 | `src/services/projects.js` | localStorage store: `createProject`, `updateProject`, `toggleTask`, `withTaskIds`, `exportProjects`, `importProjects`, `cleanProject` |
+| `src/services/team.js`, `src/services/supabase.js` | Team projects (optional): one function per SQL function, the GitHub login, and `toProject` |
+| `supabase/migrations/*.sql` | Team tables and functions. All access rules live here |
 | `src/pages/ProjectPage.js` | Tracker UI: `LearnStage`, `Architecture`, `Roadmap`, `RoadmapTask`, `StageTab` |
 | `src/components/project/ChatPanel.js` | Mentor chat, including the "paste your API key" UI |
 | `src/pages/ResultPage.js` | `primaryBtn` / `secondaryBtn` class strings; the ideas view |
@@ -67,7 +69,7 @@ The saved project shape (see `createProject`):
 1. Add the endpoint URL to `API_ENDPOINTS` in `src/services/api.js`.
 2. Add the request function to `src/services/generate.js` on top of `post()`. It must resolve to `{ ok: true, ... }` or `{ ok: false, error }` and never throw. Copy the style of `requestProjectPlan` / `requestProjectChat`.
 3. Get the API key with `getApiKey()`. If it is missing, show the same "paste your key" UI that `ChatPanel` uses. If you need it in a second place, extract it into a shared component rather than copying it.
-4. Project data lives only in localStorage, through `src/services/projects.js`. When you add a project field:
+4. Project data lives in localStorage, through `src/services/projects.js`. The one exception is a team project (`project.teamId`): its title, plan, dates, repo link, finished tasks, people, comments and invites live in Supabase, through `src/services/team.js`, and the local project is a copy. A new field stays local unless the team needs it. When you add a project field:
    - set its default in `createProject`;
    - read it defensively (`project.x || {}`), because old projects do not have it;
    - sanitize it in `cleanProject`, which Import uses. `cleanProject` drops unknown fields, and `trueKeys` keeps only values that are exactly `true`, so a non-boolean map needs its own sanitizer;
@@ -90,6 +92,8 @@ The saved project shape (see `createProject`):
 
 - Only the LLM provider, called with the student's own key, may receive profile or project content.
 - Any other external service (GitHub, paper search and so on) gets the minimum it needs: search keywords or a public repo name. Never send the student's name, university, GPA, chat text or answers.
+- Supabase receives data only for team projects, and only after the student chooses to share. Chats, viva answers, reports, `reportInfo`, `ideaMarkdown`, learning progress and API keys are never sent there.
+- Teammates' names, GitHub usernames and comments never go to the AI.
 - Use a generic User-Agent such as `fyp-generator/1.0`, with no personal details.
 - Add no analytics or trackers.
 

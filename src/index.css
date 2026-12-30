@@ -250,6 +250,75 @@
   }
 }
 
+/*
+ * The team register (components/team/TeamRegister.js): an attendance register
+ * drawn on the sheet itself. Roll numbers sit in the sheet's own red margin,
+ * and the number and name columns stay put while the weeks scroll.
+ */
+@layer components {
+  .team-register {
+    position: relative; /* TeamRegister.js measures column offsets from here */
+    margin: 0 calc(-1 * var(--edge)) 0 calc(-1 * (var(--margin) + var(--gap)));
+    overflow-x: auto;
+  }
+  .team-register:focus-visible { outline-offset: -2px; }
+  .team-register table { border-spacing: 0; border-collapse: separate; font-size: 0.875rem; line-height: 1.25rem; }
+  .team-register th, .team-register td { padding: 0.5rem 0; border-bottom: 1px solid rgb(var(--c-border)); }
+  .team-register thead th { padding: 0.25rem 0; vertical-align: bottom; font-weight: 600; color: rgb(var(--c-muted-foreground)); }
+  .team-register thead tr:last-child th, .team-register thead [rowspan] { border-bottom: 2px solid rgb(var(--c-border)); }
+  .team-register .team-register__no {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: calc(var(--margin) + 4px);
+    min-width: calc(var(--margin) + 4px);
+    padding-right: 4px;
+    text-align: center;
+    /* the sheet's margin lines, so weeks scroll under them */
+    background:
+      linear-gradient(90deg, rgb(var(--c-margin)) 0 1px, transparent 1px 3px, rgb(var(--c-margin)) 3px 4px)
+        var(--margin) 0 / 4px 100% no-repeat,
+      rgb(var(--c-background));
+  }
+  .team-register tbody .team-register__no {
+    font-family: "Zilla Slab", Rockwell, Georgia, serif;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: rgb(var(--c-heading));
+  }
+  .team-register .team-register__name {
+    position: sticky;
+    left: calc(var(--margin) + 4px);
+    z-index: 1;
+    width: 8.5rem;
+    min-width: 8.5rem;
+    max-width: 8.5rem;
+    padding-left: calc(var(--gap) - 4px);
+    padding-right: 0.5rem;
+    border-right: 2px solid rgb(var(--c-border));
+    background: rgb(var(--c-background));
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .team-register .team-register__weeks { padding-left: 0.5rem; border-bottom: 0; text-align: left; }
+  /* stays in view while the weeks scroll */
+  .team-register__weeks span { position: sticky; left: calc(var(--margin) + 9.5rem); }
+  .team-register .team-register__week {
+    width: 2.5rem;
+    min-width: 2.5rem;
+    border-right: 1px solid rgb(var(--c-border));
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .team-register .team-register__week[data-now] { background: rgb(var(--c-primary) / 0.1); }
+  .team-register thead .team-register__week[data-now] { color: rgb(var(--c-heading)); font-weight: 700; }
+
+  @media (min-width: 640px) {
+    .team-register .team-register__name { width: 14rem; min-width: 14rem; max-width: 14rem; }
+    .team-register__weeks span { left: calc(var(--margin) + 15rem); }
+  }
+}
+
 /* The open register shown while the AI writes (components/common/GeneratingOverlay.js). */
 @layer components {
   .open-report {

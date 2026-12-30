@@ -68,9 +68,9 @@ export const projectStart = (project) => project.startedAt || project.createdAt;
 export const listProjects = () => read();
 export const getProject = (id) => read().find((p) => p.id === id) || null;
 
-export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model, durationWeeks, language }) => {
+const newProject = ({ title, ideaMarkdown, sourceResultId, plan, model, durationWeeks, language }) => {
   const createdAt = new Date().toISOString();
-  const project = {
+  return {
     id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     createdAt,
     startedAt: createdAt, // the student can move it (e.g. to the semester start)
@@ -98,7 +98,12 @@ export const createProject = ({ title, ideaMarkdown, sourceResultId, plan, model
     reports: [],         // logbook: [{ id, createdAt, from, to, text, aiSummary }], newest last
     novelty: null,       // { checkedAt, queries, sources, sourcesUnavailable, analysis, message }
     careerKit: null,     // { createdAt, taskIds, bullets, post, questions } from completed tasks (see career.js)
+    teamId: null,        // the shared team this project belongs to (see team.js)
   };
+};
+
+export const createProject = (fields) => {
+  const project = newProject(fields);
   const list = [project, ...read()].slice(0, MAX_PROJECTS);
   let saved = write(list);
   while (!saved && list.length > 1) {
@@ -305,6 +310,49 @@ export const undoReplan = (id) => {
   return updateProject(id, { plan: { ...project.plan, roadmap }, planHistory: history });
 };
 
+// ---- team projects ----
+/** This browser's copy of a team project, or null. */
+export const getTeamCopy = (teamId) => (teamId && read().find((p) => p.teamId === teamId)) || null;
+
+/**
+ * Save the shared part of a team project (see toProject in team.js) here.
+ * Learning ticks, "Pushed" marks made by hand, chats, vivas and reports are
+ * personal and stay as they are.
+ * Returns the copy, or null if there is no room: another project is never dropped.
+ */
+export const saveTeamCopy = (teamId, teamProject) => {
+  const list = read();
+  const index = list.findIndex((p) => p.teamId === teamId);
+  if (index === -1 && list.length >= MAX_PROJECTS) return null;
+  const old = index === -1 ? newProject(teamProject) : list[index];
+  const plan = withTaskIds(teamProject.plan);
+  const learning = new Set(learningTaskIds({ plan }));
+  const personal = (map) => Object.fromEntries(Object.entries(map || {}).filter(([taskId]) => learning.has(taskId)));
+  const markedByHand = Object.fromEntries(Object.entries(old.pushed || {})
+    .filter(([taskId]) => !(old.pushEvidence || {})[taskId]));
+  const copy = {
+    ...old,
+    teamId,
+    title: teamProject.title,
+    plan,
+    startedAt: teamProject.startedAt,
+    durationWeeks: teamProject.durationWeeks,
+    done: { ...teamProject.done, ...personal(old.done) },
+    doneAt: { ...teamProject.doneAt, ...personal(old.doneAt) },
+    pushed: { ...markedByHand, ...teamProject.pushed },
+    pushEvidence: teamProject.pushEvidence || {},
+    repoUrl: teamProject.repoUrl || "",
+    githubCache: teamProject.githubCache || (old.repoUrl === teamProject.repoUrl ? old.githubCache : null) || null,
+    updatedAt: new Date().toISOString(),
+  };
+  if (index === -1) list.unshift(copy);
+  else list[index] = copy;
+  return write(list) ? copy : null;
+};
+
+/** Keep a team project as a normal project of one's own. */
+export const detachTeam = (id) => updateProject(id, { teamId: null });
+
 export const deleteProject = (id) => write(read().filter((p) => p.id !== id));
 
 // ---- progress helpers ----
@@ -344,6 +392,7 @@ export const exportProjects = () =>
   );
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const isDate = (v) => typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v));
 const MAX_PLAN_HISTORY = 3;
 
@@ -511,6 +560,7 @@ const cleanProject = (p) => {
     reports: cleanReports(p.reports),
     novelty: cleanNovelty(p.novelty),
     careerKit: cleanCareerKit(p.careerKit),
+    teamId: UUID.test(str(p.teamId)) ? p.teamId : null,
   };
 };
 

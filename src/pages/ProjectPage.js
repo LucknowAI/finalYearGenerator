@@ -1,11 +1,11 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import GitHubRepoBox from "../components/project/GitHubRepoBox";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import {
   LuArrowLeft, LuArrowRight, LuBlocks, LuBookOpen, LuCircleCheck, LuDatabase,
   LuExternalLink, LuFolderTree, LuGraduationCap, LuLayers, LuListChecks, LuLock,
   LuBot, LuClock, LuGithub, LuListOrdered, LuMessageCircleQuestion, LuPackage, LuPartyPopper,
-  LuShuffle, LuSkipForward, LuWorkflow, LuNotebookPen, LuBriefcase, LuNetwork, LuCopy, LuCheck, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert,
+  LuShuffle, LuSkipForward, LuWorkflow, LuNotebookPen, LuBriefcase, LuNetwork, LuCopy, LuCheck, LuSearch, LuCalendarSync, LuUndo2, LuTriangleAlert, LuUsers,
 } from "react-icons/lu";
 import ChatPanel from "../components/project/ChatPanel";
 import FolderTree from "../components/project/FolderTree";
@@ -18,9 +18,15 @@ import { phaseWeekRanges, scheduleStatus } from "../services/schedule";
 import { renderMarkdown } from "../services/markdown";
 import { resourceLink } from "../services/resources";
 import {
-  applyReplan, buildProgress, getChat, getProject, isBuildUnlocked, learningProgress, projectStart, projectWeeks,
+  applyReplan, buildProgress, detachTeam, getChat, getProject, isBuildUnlocked, learningProgress, projectStart, projectWeeks,
   pushedProgress, setRepoUrl, skipLearning, togglePushed, toggleTask, undoReplan, unpushedDoneTasks, updateProject,
 } from "../services/projects";
+import { isTeamEnabled } from "../services/supabase";
+import { toProject } from "../services/team";
+import useSession from "../hooks/useSession";
+import useTeam from "../hooks/useTeam";
+import ShareWithTeam from "../components/team/ShareWithTeam";
+import { LoggedInAs } from "../components/team/Account";
 import { primaryBtn, secondaryBtn } from "./ResultPage";
 import "./ResultPage.css";
 
@@ -636,6 +642,60 @@ const Roadmap = ({ project, onToggle, onAsk, onTogglePushed, onRepoChange, onPro
   );
 };
 
+/**
+ * The tracker screen of a team project. The team page holds the only tracker,
+ * so two copies can never disagree.
+ */
+const TeamTracker = ({ project, onDetach }) => {
+  const { session } = useSession();
+  const { snapshot, error, code, refresh } = useTeam(session ? project.teamId : null);
+  const shared = toProject(snapshot, project);
+  const progress = shared && buildProgress(shared);
+  const gone = code === "not_found" || code === "removed";
+
+  return (
+    <section aria-labelledby="team-tracker-title">
+      <SectionHeading icon={LuUsers}><span id="team-tracker-title">Team tracker</span></SectionHeading>
+      {gone ? (
+        <>
+          <p role="alert" className="mb-2 max-w-[72ch] text-foreground">
+            {code === "removed"
+              ? "You left this team, or an admin removed you, so its tracker is closed for you. Ask a team admin to restore you, or go on by yourself."
+              : "This GitHub account cannot open the team. The team was deleted, you left it, or you joined it with another account."}
+          </p>
+          <p className="mb-4 max-w-[72ch] text-sm text-muted-foreground">
+            Keeping it as your own project brings back the tracker here, with the progress last saved in this browser.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" className={primaryBtn} onClick={onDetach}>Keep as my own project</button>
+            {session && <LoggedInAs session={session} />}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mb-4 max-w-[72ch] text-muted-foreground">
+            You work on this with a team, so everyone ticks tasks in one shared tracker. Your learning tasks, chats and
+            reports stay here.
+          </p>
+          {progress && (
+            <div className="mb-4 max-w-xl">
+              <p className="mb-2 text-sm tabular-nums text-foreground">{progress.completed} of {progress.total} tasks done</p>
+              <ProgressBar percent={progress.percent} label="Team progress" tone={progress.percent === 100 ? "success" : "primary"} />
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="mb-4 text-sm font-medium text-destructive">
+              {error}{" "}
+              <button type="button" className="min-h-[44px] px-1 underline underline-offset-4" onClick={refresh}>Try again</button>
+            </p>
+          )}
+          <Link to={`/team/${project.teamId}`} className={primaryBtn}>Open team tracker</Link>
+        </>
+      )}
+    </section>
+  );
+};
+
 // ------------------------------------------------------------ page
 
 const StageTab = ({ stage, onSelect, value, number, label, progress, locked }) => {
@@ -691,6 +751,7 @@ const useFocusTask = (project, setProject) => {
 const ProjectPage = () => {
   const { id } = useParams();
   const [project, setProject] = useState(() => getProject(id));
+  const [params] = useSearchParams();
   const [chatThread, setChatThread] = useState(null); // null = chat closed
   const closeChat = useCallback(() => setChatThread(null), []);
   useFocusTask(project, setProject);
@@ -703,6 +764,12 @@ const ProjectPage = () => {
         <Link to="/projects" className={primaryBtn}>See my projects</Link>
       </div>
     );
+  }
+
+  const inTeam = Boolean(project.teamId) && isTeamEnabled();
+  const focus = params.get("focus") || "";
+  if (inTeam && focus.startsWith("r-")) {
+    return <Navigate to={`/team/${project.teamId}?focus=${encodeURIComponent(focus)}`} replace />;
   }
 
   const unlocked = isBuildUnlocked(project);
@@ -773,7 +840,9 @@ const ProjectPage = () => {
     },
     { id: "research", label: "Research", icon: LuSearch, content: research },
     {
-      id: "tracker", label: "Tracker", icon: LuListChecks, content: (
+      id: "tracker", label: "Tracker", icon: LuListChecks, content: inTeam ? (
+        <TeamTracker project={project} onDetach={() => setProject(detachTeam(project.id))} />
+      ) : (
         <Roadmap
           project={project}
           onToggle={handleToggle}
@@ -816,6 +885,13 @@ const ProjectPage = () => {
           <Link to={`/project/${project.id}/career`} className={secondaryBtn}>
             <LuBriefcase aria-hidden="true" className="h-4 w-4" /> Project to job
           </Link>
+          {inTeam ? (
+            <Link to={`/team/${project.teamId}`} className={secondaryBtn}>
+              <LuUsers aria-hidden="true" className="h-4 w-4" /> Open team tracker
+            </Link>
+          ) : (
+            <ShareWithTeam project={project} />
+          )}
         </nav>
       </div>
 

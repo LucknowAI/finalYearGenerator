@@ -8,6 +8,8 @@ import VivaPage from "./pages/VivaPage";
 import ReportPage from "./pages/ReportPage";
 import CareerPage from "./pages/CareerPage";
 import SharedReportPage from "./pages/SharedReportPage";
+import JoinPage from "./pages/JoinPage";
+import TeamPage from "./pages/TeamPage";
 import AppHeader from "./components/layout/AppHeader";
 import { ThemeModeProvider } from "./hooks/useTheme";
 
@@ -41,6 +43,8 @@ const App = () => {
 							<Route path="/project/:id/report" element={<ReportPage />} />
 							<Route path="/project/:id/career" element={<CareerPage />} />
 							<Route path="/report/view" element={<SharedReportPage />} />
+							<Route path="/join" element={<JoinPage />} />
+							<Route path="/team/:teamId" element={<TeamPage />} />
 						</Route>
 					</Routes>
 				</main>
